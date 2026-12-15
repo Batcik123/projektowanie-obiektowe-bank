@@ -20,8 +20,8 @@ Aplikacja działa w terminalu. Zgodnie z treścią zadania nie ma interfejsu gra
 | Przelew zewnętrzny | do innego banku, odbiorca dostaje pieniądze następnego dnia |
 | Przelew natychmiastowy | do dowolnego banku, od razu, z dodatkową opłatą |
 | Przelew cykliczny | powtarzany co określoną liczbę dni; można go przeglądać i anulować |
-| Historia transakcji | każda operacja i opłata jest zapisywana; filtr: wszystko, wpływy, wydatki |
-| Administrator | zmienia ceny instrumentów finansowych |
+| Historia transakcji | każda operacja i opłata jest zapisywana; widoki: wszystko, wpływy, wydatki, od największej kwoty |
+| Administrator | zmienia ceny instrumentów finansowych; symbol instrumentu jest unikalny |
 
 ## 1.3. Przyjęte uproszczenia
 

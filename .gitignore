@@ -24,3 +24,6 @@ build/
 .idea/
 *.drawio.bkp
 *.drawio.dtmp
+
+# Java: JUnit pobierany przez java/test.bat
+java/lib/

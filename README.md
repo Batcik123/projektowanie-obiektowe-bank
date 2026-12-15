@@ -1,4 +1,4 @@
-# System bankowy: Python (C++ i Java w przygotowaniu)
+# System bankowy: Python, Java (C++ w przygotowaniu)
 
 Program konsolowy symulujący kilka banków, ich klientów i rachunki. Po uruchomieniu są już przykładowe banki, klienci, rachunki i instrumenty finansowe.
 
@@ -6,22 +6,24 @@ Program konsolowy symulujący kilka banków, ich klientów i rachunki. Po urucho
 
 ## Uruchomienie
 
-| Język | Wymagania | Polecenie (z folderu `python`) |
-|---|---|---|
-| Python | Python 3.9+ | `python main.py` |
-| Testy | Python 3.9+ | `python -m unittest discover -s tests -v` |
+| Wersja | Wymagania | Program | Testy |
+|---|---|---|---|
+| Python | Python 3.9+ | `python main.py` (w folderze `python`) | `python -m unittest discover -s tests -v` (w folderze `python`) |
+| Java | JDK 17+ | `java\run.bat` | `java\test.bat` (przy pierwszym uruchomieniu pobiera JUnit 5) |
 
 ## Menu
 
 - **Ekran startowy:** logowanie (wybór klienta), rejestracja nowego klienta, przesuwanie czasu, panel administratora.
-- **Panel klienta:** otwarcie rachunku, wpłata, wypłata, przelewy, historia rachunku (wszystko / wpływy / wydatki), inwestycje.
+- **Panel klienta:** otwarcie rachunku, wpłata, wypłata, przelewy, historia rachunku (wszystko / wpływy / wydatki / od największej kwoty), inwestycje.
 - **Przelewy:** wewnętrzny, zewnętrzny, natychmiastowy, przelewy cykliczne (ustawienie, lista, anulowanie).
 - **Inwestycje:** otwarcie rachunku inwestycyjnego, kupno i sprzedaż instrumentów.
 - **Panel administratora:** zmiana ceny instrumentu.
 
-## Struktura (folder `python`)
+## Struktura
 
-| Plik | Zawartość |
+Obie wersje mają te same klasy. W Javie każda klasa jest w osobnym pliku w `java/src/bank`, a testy w `java/test/bank/BankTest.java`. Pliki wersji w Pythonie:
+
+| Plik (folder `python`) | Zawartość |
 |---|---|
 | `money.py` | `Money`: kwota w groszach, przeciążone operatory |
 | `errors.py` | `BankError`, `InsufficientFundsError` |

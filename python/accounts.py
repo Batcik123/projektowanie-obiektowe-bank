@@ -93,6 +93,10 @@ class BankAccount(ABC):
         """Zwraca wpisy z historii, które spełniają warunek (lambdę)."""
         return self._history.find(condition)
 
+    def get_history_by_amount(self) -> list[Transaction]:
+        """Historia od największej kwoty. Money ma __lt__, więc może być kluczem sortowania."""
+        return sorted(self._history, key=lambda t: t.amount, reverse=True)
+
     def get_contact_info(self) -> str:
         """Dane dla osoby, która robi przelew. Bez salda, bo to cudzy rachunek."""
         return (

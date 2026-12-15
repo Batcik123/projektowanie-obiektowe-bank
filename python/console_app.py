@@ -178,6 +178,7 @@ class ConsoleApp:
         print("1. Wszystko")
         print("2. Tylko wpływy")
         print("3. Tylko wydatki")
+        print("4. Od największej kwoty")
         choice = self._read_text("Widok: ")
         if choice == "1":
             self._print_list(account.history)
@@ -185,6 +186,8 @@ class ConsoleApp:
             self._print_list(account.find_transactions(lambda t: t.is_income))
         elif choice == "3":
             self._print_list(account.find_transactions(lambda t: not t.is_income))
+        elif choice == "4":
+            self._print_list(account.get_history_by_amount())
         else:
             raise BankError("Nie ma takiego widoku.")
 

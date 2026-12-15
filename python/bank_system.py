@@ -29,6 +29,7 @@ class BankSystem:
         self._banks = Repository[Bank]()
         self._customers = Repository[Customer]()
         self._instruments = Repository[Instrument]()
+        self._instrument_symbols: set[str] = set()  # zbiór: symbol może wystąpić tylko raz
         self._pending: list[PendingDelivery] = []
         self._cyclic_transfers = Repository[CyclicTransfer]()
         self._day = 1
@@ -146,6 +147,10 @@ class BankSystem:
     # --- Instrumenty finansowe ---
 
     def add_instrument(self, instrument: Instrument) -> None:
+        self._ensure_open()
+        if instrument.symbol in self._instrument_symbols:
+            raise BankError(f"Instrument {instrument.symbol} już istnieje.")
+        self._instrument_symbols.add(instrument.symbol)
         self._instruments.add(instrument)
 
     def get_instruments(self) -> list[Instrument]:

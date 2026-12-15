@@ -128,6 +128,7 @@ def class_diagram() -> Diagram:
         "- _banks: Repository[Bank]",
         "- _customers: Repository[Customer]",
         "- _instruments: Repository[Instrument]",
+        "- _instrument_symbols: set[str]",
         "- _cyclic_transfers: Repository[CyclicTransfer]",
         "- _pending: list[PendingDelivery]",
         "- _day: int",
@@ -214,6 +215,7 @@ def class_diagram() -> Diagram:
         "+ withdraw(day, amount, description, extra_fee): Money",
         "+ end_of_month(day): None",
         "+ find_transactions(condition): list[Transaction]",
+        "+ get_history_by_amount(): list[Transaction]",
     ], stereotype="ABC", abstract=True, fill=ABSTRACT_FILL)
 
     personal = uml_class(d, "PersonalAccount", 40, 1120, 190, [], ["+ type_name: str"])

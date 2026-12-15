@@ -12,7 +12,8 @@ Kod: folder [`python`](../python). Wymagany Python 3.9 lub nowszy, bez dodatkowy
 | Metody specjalne `__init__`, `__str__`, `__eq__`, `__add__` | `Money` (oraz `__sub__`, `__mul__`, `__floordiv__`, `__lt__`, `__hash__`, `__repr__`); `__str__` w prawie każdej klasie |
 | `dataclass` | `Transaction` i `PendingDelivery` (`frozen=True`), walidacja w `__post_init__` |
 | `Generic` i `TypeVar` | `Repository[T]`; funkcja `ConsoleApp._choose` zwracająca element typu `T` |
-| Wyrażenia lambda | filtrowanie historii, wyszukiwanie w repozytoriach, opisy elementów list w menu |
+| Wyrażenia lambda | filtrowanie i sortowanie historii (`sorted(..., key=lambda t: t.amount)`), wyszukiwanie w repozytoriach, opisy elementów list w menu |
+| Kolekcje | `list` (repozytoria), `dict` (portfel), `set` (unikalne symbole instrumentów) |
 | Obsługa wyjątków | `BankError` → `InsufficientFundsError`; `try/except`, `try/except/else`, `try/finally`, `raise ... from` |
 | Zarządzanie cyklem życia obiektów | `__init__`; menedżer kontekstu `BankSystem` (`__enter__`/`__exit__`, `close()`); `__del__` jako zabezpieczenie; sesja klienta przez `@contextmanager` |
 | Przeciążanie metod (tabela ogólna zadania) | `@singledispatchmethod`: `get_customer(int/str/bool)`, `get_accounts(Bank/Customer)`; argumenty domyślne |

@@ -141,6 +141,12 @@ class AccountTest(BaseTest):
         incomes = self.jan_acc.find_transactions(lambda t: t.is_income)
         self.assertEqual([t.amount for t in incomes], [zl("1000")])
 
+    def test_history_sorted_by_amount(self):
+        self.jan_acc.withdraw(1, zl("10"))
+        self.jan_acc.deposit(1, zl("250"))
+        amounts = [t.amount for t in self.jan_acc.get_history_by_amount()]
+        self.assertEqual(amounts, [zl("1000"), zl("250"), zl("10")])
+
     def test_savings_interest_at_month_end(self):
         savings = self.jan.open_account(SavingsAccount)
         savings.deposit(1, zl("1200"))
@@ -283,6 +289,12 @@ class InvestmentTest(BaseTest):
     def test_sell_more_than_owned(self):
         with self.assertRaises(BankError):
             self.account.sell(1, self.abc, 1)
+
+    def test_instrument_symbol_unique(self):
+        self.system.add_instrument(self.abc)
+        with self.assertRaises(BankError):
+            self.system.add_instrument(Instrument("ABC", "Inne ABC", zl("1")))
+        self.assertEqual(len(self.system.get_instruments()), 1)
 
     def test_price_must_be_positive(self):
         with self.assertRaises(BankError):

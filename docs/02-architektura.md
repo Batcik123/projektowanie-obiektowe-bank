@@ -47,6 +47,7 @@ classDiagram
         -Repository~Bank~ banks
         -Repository~Customer~ customers
         -Repository~Instrument~ instruments
+        -set instrument_symbols
         -int day
         +add_customer(first, last, bank) Customer
         +get_customer(id) Customer
@@ -79,6 +80,7 @@ classDiagram
         +withdraw(day, amount, description, extra_fee) Money
         +end_of_month(day)
         +find_transactions(condition) list
+        +get_history_by_amount() list
     }
     class PersonalAccount
     class SavingsAccount {
