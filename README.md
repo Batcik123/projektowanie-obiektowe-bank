@@ -65,5 +65,5 @@ Rachunek oszczędnościowy dostaje co miesiąc 1/12 z 5% salda (kapitalizacja mi
 
 ## Diagramy
 
-Folder `diagramy`: `diagram_klas.drawio` i `diagram_przypadkow_uzycia.drawio`, do otwarcia na https://app.diagrams.net.
+Folder `diagramy`: `diagram_klas.drawio` i `diagram_przypadkow_uzycia.drawio`, do otwarcia na https://app.diagrams.net. Obrazy PNG są w `docs/img`.
 Pliki są tworzone skryptem `generate_diagrams.py` (`python generate_diagrams.py` w folderze `diagramy`), a potem można je poprawiać ręcznie.

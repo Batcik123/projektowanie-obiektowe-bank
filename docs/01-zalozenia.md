@@ -47,7 +47,9 @@ Opłata rachunku i opłata za rodzaj przelewu sumują się. Odbiorca zawsze dost
 
 ## 1.5. Przypadki użycia
 
-Diagram w formacie draw.io: [`diagramy/diagram_przypadkow_uzycia.drawio`](../diagramy/diagram_przypadkow_uzycia.drawio). Poniżej uproszczona wersja wyświetlana bezpośrednio na GitHubie.
+![Diagram przypadków użycia](img/diagram_przypadkow_uzycia.png)
+
+Plik źródłowy draw.io: [`diagramy/diagram_przypadkow_uzycia.drawio`](../diagramy/diagram_przypadkow_uzycia.drawio). Poniżej uproszczona wersja tekstowa (Mermaid).
 
 ```mermaid
 flowchart LR

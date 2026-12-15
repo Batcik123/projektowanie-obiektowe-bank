@@ -17,6 +17,8 @@ class Diagram:
         self.height = height
         self.cells: list[str] = []
         self.next_id = 2
+        self.geometry: dict[str, tuple[int, int, int, int]] = {}
+        self.routes: list[tuple[str, str, list[tuple[float, float]]]] = []  # do sprawdzania przecięć
 
     def _id(self) -> str:
         self.next_id += 1
@@ -28,6 +30,7 @@ class Diagram:
             f'<mxCell id="{cell_id}" value={quoteattr(value)} style="{style}" vertex="1" parent="1">'
             f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>'
         )
+        self.geometry[cell_id] = (x, y, w, h)
         return cell_id
 
     def edge(self, source: str, target: str, style: str, label: str = "") -> None:
@@ -36,6 +39,36 @@ class Diagram:
             f'parent="1" source="{source}" target="{target}">'
             f'<mxGeometry relative="1" as="geometry"/></mxCell>'
         )
+
+    def route(
+        self,
+        source: str,
+        target: str,
+        style: str,
+        start: tuple[float, float],
+        end: tuple[float, float],
+        points: tuple[tuple[float, float], ...] = (),
+        label: str = "",
+        label_pos: float = 0.0,
+    ) -> None:
+        """Krawędź o ustalonym przebiegu: start i end to punkty na brzegach klas,
+        points to punkty załamania (współrzędne bezwzględne). Bez automatycznego
+        prowadzenia linii przez draw.io, więc linie nie przechodzą przez klasy.
+        label_pos: położenie etykiety wzdłuż linii, od -1 (początek) do 1 (koniec)."""
+        sx, sy, sw, sh = self.geometry[source]
+        tx, ty, tw, th = self.geometry[target]
+        anchors = (
+            f"exitX={(start[0] - sx) / sw:.4f};exitY={(start[1] - sy) / sh:.4f};exitDx=0;exitDy=0;"
+            f"entryX={(end[0] - tx) / tw:.4f};entryY={(end[1] - ty) / th:.4f};entryDx=0;entryDy=0;"
+        )
+        array = "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in points)
+        array = f'<Array as="points">{array}</Array>' if points else ""
+        self.cells.append(
+            f'<mxCell id="{self._id()}" value={quoteattr(label)} style="{style}{anchors}" edge="1" '
+            f'parent="1" source="{source}" target="{target}">'
+            f'<mxGeometry x="{label_pos}" relative="1" as="geometry">{array}</mxGeometry></mxCell>'
+        )
+        self.routes.append((source, target, [start, *points, end]))
 
     def xml(self) -> str:
         body = "\n".join(self.cells)
@@ -62,13 +95,13 @@ CLASS_STYLE = (
     "verticalAlign=top;align=left;overflow=fill;fontSize=11;fontFamily=Helvetica;"
     "html=1;whiteSpace=wrap;fillColor={fill};strokeColor=#333333;"
 )
-INHERIT = "endArrow=block;endFill=0;endSize=12;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;"
-REALIZE = INHERIT + "dashed=1;"
-COMPOSE = "startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;"
-AGGREGATE = "startArrow=diamondThin;startFill=0;startSize=14;endArrow=open;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;"
-ASSOC = "endArrow=open;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;"
-DEPEND = "endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;"
-LABEL = "fontSize=10;labelBackgroundColor=#ffffff;"
+# Bez edgeStyle: linia biegnie prosto przez podane punkty załamania.
+LINE = "html=1;rounded=0;fontSize=10;labelBackgroundColor=default;"
+INHERIT = LINE + "endArrow=block;endFill=0;endSize=12;"
+COMPOSE = LINE + "startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endFill=0;"
+AGGREGATE = LINE + "startArrow=diamondThin;startFill=0;startSize=14;endArrow=open;endFill=0;"
+ASSOC = LINE + "endArrow=open;endFill=0;"
+DEPEND = LINE + "endArrow=open;endFill=0;dashed=1;"
 
 ABSTRACT_FILL = "#fff2cc"
 CONCRETE_FILL = "#dae8fc"
@@ -112,7 +145,25 @@ def _member(text: str) -> str:
 
 
 def class_diagram() -> Diagram:
-    d = Diagram("Diagram klas", 2250, 1500)
+    d = Diagram("Diagram klas", 2360, 1400)
+
+    # Punkty na brzegach klas (współrzędne bezwzględne).
+    def top(cell: str, fx: float = 0.5) -> tuple[float, float]:
+        x, y, w, _ = d.geometry[cell]
+        return (x + w * fx, y)
+
+    def bottom(cell: str, fx: float = 0.5) -> tuple[float, float]:
+        x, y, w, h = d.geometry[cell]
+        return (x + w * fx, y + h)
+
+    def left(cell: str, y: float) -> tuple[float, float]:
+        return (d.geometry[cell][0], y)
+
+    def right(cell: str, y: float) -> tuple[float, float]:
+        x, _, w, _ = d.geometry[cell]
+        return (x + w, y)
+
+    # --- Górny rząd: interfejs, system i klasy pomocnicze ---
 
     console = uml_class(d, "ConsoleApp", 40, 40, 300, [
         "- _system: BankSystem",
@@ -158,7 +209,7 @@ def class_diagram() -> Diagram:
         "+ __iter__(): Iterator[T]",
     ], stereotype="Generic[T]", fill=OTHER_FILL)
 
-    money = uml_class(d, "Money", 1240, 40, 260, [
+    money = uml_class(d, "Money", 1240, 40, 270, [
         "- _grosze: int  {>= 0, niezmienne}",
     ], [
         "+ parse(text: str): Money  {classmethod}",
@@ -169,19 +220,13 @@ def class_diagram() -> Diagram:
         "+ __str__(): str",
     ], stereotype="value object", fill=DATA_FILL)
 
-    bank_error = uml_class(d, "BankError", 1560, 40, 200, [], [], stereotype="exception", fill=OTHER_FILL)
-    funds_error = uml_class(d, "InsufficientFundsError", 1560, 160, 200, [], [], stereotype="exception", fill=OTHER_FILL)
-    d.edge(funds_error, bank_error, INHERIT)
+    bank_error = uml_class(d, "BankError", 1580, 40, 200, [], [], stereotype="exception", fill=OTHER_FILL)
+    funds_error = uml_class(d, "InsufficientFundsError", 1840, 40, 220, [], [], stereotype="exception",
+                            fill=OTHER_FILL)
 
-    instrument = uml_class(d, "Instrument", 1820, 40, 240, [
-        "- _symbol: str",
-        "- _name: str",
-        "- _price: Money",
-    ], [
-        "+ price: Money  {property, setter}",
-    ])
+    # --- Środkowy rząd: bank, klient, rachunek, przelewy ---
 
-    bank = uml_class(d, "Bank", 40, 420, 300, [
+    bank = uml_class(d, "Bank", 40, 470, 300, [
         "- _name: str",
         "- _customers: Repository[Customer]",
     ], [
@@ -189,7 +234,7 @@ def class_diagram() -> Diagram:
         "+ get_accounts(): list[BankAccount]",
     ])
 
-    customer = uml_class(d, "Customer", 420, 420, 400, [
+    customer = uml_class(d, "Customer", 420, 470, 400, [
         "- _id: int",
         "- _first_name: str",
         "- _last_name: str",
@@ -201,7 +246,7 @@ def class_diagram() -> Diagram:
         "+ open_account(account_class, *args): BankAccount",
     ])
 
-    account = uml_class(d, "BankAccount", 420, 700, 400, [
+    account = uml_class(d, "BankAccount", 420, 730, 400, [
         "- _number: str",
         "- _owner: Customer",
         "- _fee_policy: FeePolicy",
@@ -218,30 +263,11 @@ def class_diagram() -> Diagram:
         "+ get_history_by_amount(): list[Transaction]",
     ], stereotype="ABC", abstract=True, fill=ABSTRACT_FILL)
 
-    personal = uml_class(d, "PersonalAccount", 40, 1120, 190, [], ["+ type_name: str"])
-    savings = uml_class(d, "SavingsAccount", 250, 1120, 210, [], ["+ type_name: str", "+ end_of_month(day): None"])
-    business = uml_class(d, "BusinessAccount", 480, 1120, 190, [], ["+ type_name: str", "+ __str__(): str"])
-    investment = uml_class(d, "InvestmentAccount", 690, 1120, 300, [
-        "- _portfolio: dict[Instrument, int]",
-    ], [
-        "+ type_name: str",
-        "+ buy(day, instrument, quantity): None",
-        "+ sell(day, instrument, quantity): None",
-        "+ get_portfolio_value(): Money",
-    ])
-    for sub in (personal, savings, business, investment):
-        d.edge(sub, account, INHERIT)
-
-    fee_policy = uml_class(d, "FeePolicy", 900, 760, 260, [], [
+    fee_policy = uml_class(d, "FeePolicy", 920, 860, 280, [], [
         "+ calculate_fee(amount: Money): Money {abstract}",
     ], stereotype="ABC / strategia", abstract=True, fill=ABSTRACT_FILL)
-    no_fee = uml_class(d, "NoFee", 1040, 1120, 150, [], ["+ calculate_fee(amount)"])
-    fixed_fee = uml_class(d, "FixedFee", 1210, 1120, 170, ["- _fee: Money"], ["+ calculate_fee(amount)"])
-    percent_fee = uml_class(d, "PercentFee", 1400, 1120, 170, ["- _percent: int"], ["+ calculate_fee(amount)"])
-    for sub in (no_fee, fixed_fee, percent_fee):
-        d.edge(sub, fee_policy, INHERIT)
 
-    transaction = uml_class(d, "Transaction", 1240, 420, 260, [
+    transaction = uml_class(d, "Transaction", 1260, 730, 260, [
         "+ day: int",
         "+ kind: TransactionType",
         "+ amount: Money",
@@ -249,12 +275,11 @@ def class_diagram() -> Diagram:
     ], [
         "+ is_income: bool  {property}",
     ], stereotype="dataclass(frozen)", fill=DATA_FILL)
-    tx_type = uml_class(d, "TransactionType", 1240, 640, 200, [
+    tx_type = uml_class(d, "TransactionType", 1290, 920, 200, [
         "DEPOSIT", "WITHDRAWAL", "FEE",
     ], [], stereotype="enum", fill=DATA_FILL)
-    d.edge(transaction, tx_type, ASSOC, "kind")
 
-    transfer = uml_class(d, "Transfer", 1620, 380, 330, [
+    transfer = uml_class(d, "Transfer", 1600, 470, 330, [
         "- _source: BankAccount",
         "- _target: BankAccount",
         "- _amount: Money",
@@ -265,13 +290,7 @@ def class_diagram() -> Diagram:
         "+ charge_sender(day): Money",
         "+ deliver(day): None",
     ], stereotype="ABC", abstract=True, fill=ABSTRACT_FILL)
-    internal = uml_class(d, "InternalTransfer", 1560, 760, 200, [], ["+ __init__(...)  {ten sam bank}", "+ name: str"])
-    external = uml_class(d, "ExternalTransfer", 1780, 760, 190, [], ["+ __init__(...)  {inny bank}", "+ name: str", "+ delivery_delay(): int  {1}"])
-    instant = uml_class(d, "InstantTransfer", 1990, 760, 190, [], ["+ name: str", "+ extra_fee(): Money  {5 zł}"])
-    for sub in (internal, external, instant):
-        d.edge(sub, transfer, INHERIT)
-
-    cyclic = uml_class(d, "CyclicTransfer", 1620, 960, 300, [
+    cyclic = uml_class(d, "CyclicTransfer", 2010, 470, 260, [
         "- _transfer: Transfer",
         "- _interval_days: int",
         "- _next_day: int",
@@ -279,38 +298,129 @@ def class_diagram() -> Diagram:
         "+ is_due(day): bool",
         "+ schedule_next(): None",
     ])
-    pending = uml_class(d, "PendingDelivery", 1960, 960, 200, [
+    pending = uml_class(d, "PendingDelivery", 2010, 640, 260, [
         "+ transfer: Transfer",
         "+ day: int",
     ], [], stereotype="dataclass(frozen)", fill=DATA_FILL)
+    internal = uml_class(d, "InternalTransfer", 1580, 860, 210, [], [
+        "+ __init__(...)  {ten sam bank}", "+ name: str"])
+    external = uml_class(d, "ExternalTransfer", 1810, 860, 210, [], [
+        "+ __init__(...)  {inny bank}", "+ name: str", "+ delivery_delay(): int  {1}"])
+    instant = uml_class(d, "InstantTransfer", 2040, 860, 200, [], [
+        "+ name: str", "+ extra_fee(): Money  {5 zł}"])
 
-    # Relacje
-    d.edge(console, system, ASSOC, "używa")
-    d.edge(system, bank, COMPOSE, "0..*" )
-    d.edge(system, customer, COMPOSE, "0..*")
-    d.edge(system, instrument, COMPOSE, "0..*")
-    d.edge(system, cyclic, COMPOSE, "0..*")
-    d.edge(system, pending, COMPOSE, "0..*")
-    d.edge(system, repository, DEPEND, "«use»")
-    d.edge(bank, customer, AGGREGATE, "0..*")
-    d.edge(customer, account, COMPOSE, "1..*")
-    d.edge(account, customer, ASSOC, "owner")
-    d.edge(account, fee_policy, COMPOSE, "1")
-    d.edge(account, transaction, COMPOSE, "historia 0..*")
-    d.edge(investment, instrument, ASSOC, "portfel 0..*")
-    d.edge(transfer, account, ASSOC, "source, target")
-    d.edge(cyclic, transfer, COMPOSE, "1")
-    d.edge(pending, transfer, ASSOC, "1")
-    d.edge(system, transfer, DEPEND, "execute_transfer")
+    # --- Dolny rząd: podklasy rachunków i opłat, instrument ---
+
+    personal = uml_class(d, "PersonalAccount", 40, 1130, 190, [], ["+ type_name: str"])
+    savings = uml_class(d, "SavingsAccount", 250, 1130, 210, [], ["+ type_name: str", "+ end_of_month(day): None"])
+    business = uml_class(d, "BusinessAccount", 480, 1130, 190, [], ["+ type_name: str", "+ __str__(): str"])
+    investment = uml_class(d, "InvestmentAccount", 690, 1130, 300, [
+        "- _portfolio: dict[Instrument, int]",
+    ], [
+        "+ type_name: str",
+        "+ buy(day, instrument, quantity): None",
+        "+ sell(day, instrument, quantity): None",
+        "+ get_portfolio_value(): Money",
+    ])
+    no_fee = uml_class(d, "NoFee", 1040, 1130, 150, [], ["+ calculate_fee(amount)"])
+    fixed_fee = uml_class(d, "FixedFee", 1210, 1130, 170, ["- _fee: Money"], ["+ calculate_fee(amount)"])
+    percent_fee = uml_class(d, "PercentFee", 1400, 1130, 170, ["- _percent: int"], ["+ calculate_fee(amount)"])
+    instrument = uml_class(d, "Instrument", 1660, 1130, 260, [
+        "- _symbol: str",
+        "- _name: str",
+        "- _price: Money",
+    ], [
+        "+ price: Money  {property, setter}",
+    ])
+
+    # --- Dziedziczenie: drzewo ze wspólnym grotem ---
+
+    def inheritance_tree(parent: str, children: list[str], trunk_y: float) -> None:
+        end = bottom(parent)
+        for child in children:
+            start = top(child)
+            d.route(child, parent, INHERIT, start, end, ((start[0], trunk_y), (end[0], trunk_y)))
+
+    inheritance_tree(account, [personal, savings, business, investment], 1080)
+    inheritance_tree(fee_policy, [no_fee, fixed_fee, percent_fee], 1080)
+    inheritance_tree(transfer, [internal, external, instant], 810)
+    d.route(funds_error, bank_error, INHERIT, left(funds_error, 85), right(bank_error, 85))
+
+    # --- Powiązania ---
+
+    d.route(console, system, ASSOC, right(console, 110), left(system, 110), label="używa")
+    d.route(system, repository, DEPEND, right(system, 110), left(repository, 110), label="«use»")
+    d.route(bank, customer, AGGREGATE, right(bank, 520), left(customer, 520), label="0..*", label_pos=0.5)
+    d.route(system, customer, COMPOSE, bottom(system), top(customer), label="0..*", label_pos=0.5)
+    d.route(system, bank, COMPOSE, left(system, 380), top(bank), ((190, 380),),
+            label="0..*", label_pos=0.7)
+    # Klient posiada rachunki (kompozycja), a rachunek zna właściciela: dwie osobne linie.
+    d.route(customer, account, COMPOSE, bottom(customer, 0.3), top(account, 0.3),
+            label="1..*", label_pos=0.4)
+    d.route(account, customer, ASSOC, top(account, 0.75), bottom(customer, 0.75),
+            label="owner", label_pos=0)
+    d.route(account, transaction, COMPOSE, right(account, 760), left(transaction, 760),
+            label="historia 0..*", label_pos=0.6)
+    d.route(account, fee_policy, COMPOSE, right(account, 900), left(fee_policy, 900),
+            label="1", label_pos=0.6)
+    d.route(transaction, tx_type, ASSOC, bottom(transaction), top(tx_type), label="kind")
+    d.route(transfer, account, ASSOC, left(transfer, 640), right(account, 990),
+            ((880, 640), (880, 990)), label="source, target", label_pos=-0.6)
+    d.route(cyclic, transfer, COMPOSE, left(cyclic, 520), right(transfer, 520), label="1")
+    d.route(pending, transfer, ASSOC, left(pending, 690), right(transfer, 630),
+            ((1970, 690), (1970, 630)), label="1", label_pos=0.6)
+    d.route(investment, instrument, ASSOC, bottom(investment), bottom(instrument),
+            ((840, 1320), (1790, 1320)), label="portfel 0..*", label_pos=0.6)
+
+    # BankSystem: osobne „tory” po prawej stronie, żeby linie się nie krzyżowały.
+    d.route(system, instrument, COMPOSE, right(system, 330), right(instrument, 1180),
+            ((2330, 330), (2330, 1180)), label="0..*", label_pos=0.95)
+    d.route(system, pending, COMPOSE, right(system, 350), right(pending, 690),
+            ((2310, 350), (2310, 690)), label="0..*", label_pos=0.9)
+    d.route(system, cyclic, COMPOSE, right(system, 370), top(cyclic),
+            ((2140, 370),), label="0..*", label_pos=0.9)
+    d.route(system, transfer, DEPEND, right(system, 390), top(transfer),
+            ((1765, 390),), label="execute_transfer", label_pos=0.6)
 
     d.vertex(
         "Kolory: żółty = klasa abstrakcyjna (ABC), niebieski = klasa konkretna, "
         "zielony = dataclass / enum / obiekt wartości, szary = pomocnicze.\n"
-        "Wszystkie kwoty to obiekty Money (powiązania z Money pominięto dla czytelności).",
+        "Wszystkie kwoty to obiekty Money (powiązania z Money pominięto dla czytelności). "
+        "Nazwy według wersji w Pythonie; klasy i powiązania są takie same w Javie i C++.",
         "text;html=0;whiteSpace=wrap;align=left;fontSize=11;fontStyle=2;",
-        40, 1330, 900, 40,
+        40, 1340, 1100, 40,
     )
     return d
+
+
+def check_routes(d: Diagram) -> list[str]:
+    """Zwraca listę odcinków linii, które przechodzą przez klasę inną niż ich koniec."""
+    problems = []
+
+    def on_border(cell: str, point: tuple[float, float]) -> bool:
+        x, y, w, h = d.geometry[cell]
+        px, py = point
+        inside = x <= px <= x + w and y <= py <= y + h
+        return inside and (px in (x, x + w) or py in (y, y + h))
+
+    for source, target, points in d.routes:
+        if not on_border(source, points[0]) or not on_border(target, points[-1]):
+            problems.append(f"{source}->{target}: koniec linii nie leży na brzegu klasy")
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            if x1 != x2 and y1 != y2:
+                problems.append(f"odcinek ukośny {source}->{target}: {(x1, y1)} {(x2, y2)}")
+            for cell, (x, y, w, h) in d.geometry.items():
+                inner = (x + 1, y + 1, x + w - 1, y + h - 1)
+                lo_x, hi_x = sorted((x1, x2))
+                lo_y, hi_y = sorted((y1, y2))
+                if lo_x < inner[2] and hi_x > inner[0] and lo_y < inner[3] and hi_y > inner[1]:
+                    problems.append(f"{source}->{target} przechodzi przez {cell}")
+    cells = list(d.geometry.items())
+    for i, (a, (ax, ay, aw, ah)) in enumerate(cells):
+        for b, (bx, by, bw, bh) in cells[i + 1:]:
+            if ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah:
+                problems.append(f"{a} nachodzi na {b}")
+    return problems
 
 
 # --------------------------------------------------------------------------- przypadki użycia
@@ -390,6 +500,9 @@ def use_case_diagram() -> Diagram:
 
 
 if __name__ == "__main__":
-    save("diagram_klas.drawio", class_diagram())
+    classes = class_diagram()
+    for problem in check_routes(classes):
+        print("UWAGA:", problem)
+    save("diagram_klas.drawio", classes)
     save("diagram_przypadkow_uzycia.drawio", use_case_diagram())
     print("Zapisano diagram_klas.drawio i diagram_przypadkow_uzycia.drawio")

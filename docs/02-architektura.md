@@ -36,7 +36,9 @@ Obiekt tworzy ten, kto ma potrzebne dane:
 
 ## 2.3. Diagram klas
 
-Pełny diagram w formacie draw.io: [`diagramy/diagram_klas.drawio`](../diagramy/diagram_klas.drawio). Poniżej ta sama struktura podzielona na dwie części, wyświetlane bezpośrednio na GitHubie.
+![Diagram klas](img/diagram_klas.png)
+
+Plik źródłowy draw.io: [`diagramy/diagram_klas.drawio`](../diagramy/diagram_klas.drawio). Nazwy pól i metod są według wersji w Pythonie; klasy i powiązania są takie same w Javie i C++. Poniżej ta sama struktura w wersji tekstowej (Mermaid), podzielona na dwie części.
 
 ### Rachunki, opłaty i klienci
 
