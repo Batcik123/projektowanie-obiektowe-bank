@@ -336,32 +336,38 @@ def use_case_diagram() -> Diagram:
     def uc(text: str, x: int, y: int, w: int = 230) -> str:
         return d.vertex(text, USE_CASE, x, y, w, 50)
 
-    # Użytkownik (ekran startowy)
+    # Użytkownik (ekran startowy): każdy, także osoba, która nie jest jeszcze klientem
     move_time = uc("Przesuń czas", 300, 60)
-    d.edge(user, move_time, LINK)
+    register = uc("Zostań nowym klientem", 300, 190)
+    for case in (move_time, register):
+        d.edge(user, case, LINK)
+    # «include»: wykonywane przy każdym przesunięciu dnia (strzałka od bazowego do dołączanego)
     deliver = uc("Dostarcz przelewy zewnętrzne", 640, 40)
     run_cyclic = uc("Wykonaj przelewy cykliczne", 640, 100)
-    interest = uc("Nalicz odsetki (koniec miesiąca)", 900, 70, 250)
-    for target in (deliver, run_cyclic, interest):
+    for target in (deliver, run_cyclic):
         d.edge(move_time, target, INCLUDE, "«include»")
+    # «extend»: tylko pod warunkiem (strzałka od rozszerzenia do bazowego)
+    interest = uc("Nalicz odsetki (rach. oszczędnościowy)", 960, 70, 270)
+    # html=0: etykieta jako zwykły tekst, więc znak nowej linii działa
+    d.edge(interest, move_time, INCLUDE.replace("html=1", "html=0"), "«extend»\n{koniec miesiąca}")
 
     # Klient
-    register = uc("Zostań nowym klientem", 300, 190)
     login = uc("Zaloguj się", 300, 250)
-    open_acc = uc("Otwórz rachunek", 300, 330)
+    open_acc = uc("Otwórz rachunek (także inwestycyjny)", 300, 330, 260)
     choose_fee = uc("Wybierz opłatę (rach. firmowy)", 640, 330, 250)
     d.edge(choose_fee, open_acc, INCLUDE, "«extend»")
     deposit = uc("Wpłać środki", 300, 410)
     withdraw = uc("Wypłać środki", 300, 480)
-    fee = uc("Pobierz opłatę", 960, 560, 200)
+    fee = uc("Pobierz opłatę", 980, 560, 200)
     d.edge(withdraw, fee, INCLUDE, "«include»")
     history = uc("Przeglądaj historię (filtr)", 300, 550)
+    my_accounts = uc("Przeglądaj swoje rachunki (saldo)", 300, 620, 230)
 
     transfer = uc("Wykonaj przelew", 640, 560)
     d.edge(transfer, fee, INCLUDE, "«include»")
-    t_internal = uc("Przelew wewnętrzny", 520, 660, 180)
-    t_external = uc("Przelew zewnętrzny", 720, 660, 180)
-    t_instant = uc("Przelew natychmiastowy", 920, 660, 200)
+    t_internal = uc("Przelew wewnętrzny", 560, 680, 180)
+    t_external = uc("Przelew zewnętrzny", 760, 680, 180)
+    t_instant = uc("Przelew natychmiastowy", 960, 680, 200)
     for t in (t_internal, t_external, t_instant):
         d.edge(t, transfer, GENERAL)
 
@@ -369,12 +375,12 @@ def use_case_diagram() -> Diagram:
     cyclic_list = uc("Przeglądaj przelewy cykliczne", 300, 830)
     cyclic_cancel = uc("Anuluj przelew cykliczny", 300, 900)
 
+    portfolio = uc("Przeglądaj portfel inwestycyjny", 640, 790)
     buy = uc("Kup instrument", 640, 860)
     sell = uc("Sprzedaj instrument", 640, 930)
-    open_inv = uc("Otwórz rachunek inwestycyjny", 640, 790)
 
-    for case in (register, login, open_acc, deposit, withdraw, history, transfer,
-                 cyclic_add, cyclic_list, cyclic_cancel, buy, sell, open_inv):
+    for case in (login, open_acc, deposit, withdraw, history, my_accounts, transfer,
+                 cyclic_add, cyclic_list, cyclic_cancel, portfolio, buy, sell):
         d.edge(client, case, LINK)
 
     # Administrator

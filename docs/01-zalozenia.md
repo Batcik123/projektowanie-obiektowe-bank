@@ -54,49 +54,62 @@ flowchart LR
     U(("Użytkownik"))
     K(("Klient"))
     A(("Administrator"))
-    K -.->|jest| U
-    A -.->|jest| U
+    K -->|generalizacja| U
+    A -->|generalizacja| U
 
     subgraph S["System bankowy"]
         T(["Przesuń czas"])
         T1(["Dostarcz przelewy zewnętrzne"])
         T2(["Wykonaj przelewy cykliczne"])
-        T3(["Nalicz odsetki"])
-
+        T3(["Nalicz odsetki<br/>rachunek oszczędnościowy"])
         R(["Zostań nowym klientem"])
+
         L(["Zaloguj się"])
-        O(["Otwórz rachunek"])
+        O(["Otwórz rachunek<br/>osobisty / oszczędnościowy / firmowy / inwestycyjny"])
         D(["Wpłać środki"])
         W(["Wypłać środki"])
         H(["Przeglądaj historię"])
+        B(["Przeglądaj swoje rachunki"])
         P(["Wykonaj przelew<br/>wewnętrzny / zewnętrzny / natychmiastowy"])
         C(["Zarządzaj przelewami cyklicznymi<br/>ustaw / przeglądaj / anuluj"])
-        I(["Inwestuj<br/>otwórz rachunek / kup / sprzedaj"])
+        PF(["Przeglądaj portfel inwestycyjny"])
+        I(["Kup lub sprzedaj instrument"])
         F(["Pobierz opłatę"])
 
         Z(["Zmień cenę instrumentu"])
     end
 
     U --- T
+    U --- R
     T -.->|include| T1
     T -.->|include| T2
-    T -.->|include| T3
-    K --- R
+    T3 -.->|"extend {koniec miesiąca}"| T
     K --- L
     K --- O
     K --- D
     K --- W
     K --- H
+    K --- B
     K --- P
     K --- C
+    K --- PF
     K --- I
     W -.->|include| F
     P -.->|include| F
     A --- Z
 ```
 
+Mermaid nie ma grotu w kształcie pustego trójkąta, dlatego uogólnienie aktorów jest tu zwykłą strzałką z podpisem. Na diagramie draw.io jest to poprawny symbol UML.
+
 | Aktor | Przypadki użycia |
 |---|---|
-| Użytkownik (każdy) | przesunięcie czasu: dostarczenie przelewów zewnętrznych, wykonanie przelewów cyklicznych, naliczenie odsetek |
-| Klient | rejestracja, logowanie, otwieranie rachunków, wpłaty, wypłaty, historia, przelewy, przelewy cykliczne, inwestycje |
+| Użytkownik (każdy, także osoba, która nie jest jeszcze klientem) | przesunięcie czasu, rejestracja jako nowy klient |
+| Klient | logowanie, otwieranie rachunków (także inwestycyjnego), wpłaty, wypłaty, historia, przegląd swoich rachunków, przelewy, przelewy cykliczne, przegląd portfela, kupno i sprzedaż instrumentów |
 | Administrator | zmiana ceny instrumentu |
+
+Relacje między przypadkami użycia:
+
+- **«include»**: krok wykonywany zawsze. Strzałka biegnie od przypadku bazowego do dołączanego. Przy każdym przesunięciu dnia system dostarcza przelewy zewnętrzne i wykonuje przelewy cykliczne, nawet gdy nie ma żadnego do wykonania. Każda wypłata i każdy przelew liczy opłatę; dla rachunków bez opłat wynosi ona zero (obiekt `NoFee`).
+- **«extend»**: krok wykonywany tylko pod warunkiem. Strzałka biegnie od rozszerzenia do przypadku bazowego. Odsetki są naliczane tylko na koniec miesiąca i tylko na rachunkach oszczędnościowych. Wybór opłaty pojawia się tylko przy otwieraniu rachunku firmowego.
+- Lista klientów na ekranie startowym nie jest osobnym przypadkiem użycia: zastępuje uwierzytelnianie i jest częścią logowania.
+- Rachunek inwestycyjny otwiera się w menu inwestycji, ale cel użytkownika jest ten sam co przy innych rachunkach, więc na diagramie jest to jeden przypadek użycia.
