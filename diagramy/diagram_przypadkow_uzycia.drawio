@@ -1,0 +1,55 @@
+<mxfile host="app.diagrams.net"><diagram id="d0" name="Przypadki użycia"><mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="1150" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="n3" value="System bankowy" style="rounded=0;whiteSpace=wrap;html=0;verticalAlign=top;fontStyle=1;fontSize=14;fillColor=none;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="240" y="20" width="1020" height="1100" as="geometry"/></mxCell>
+<mxCell id="n4" value="Użytkownik" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=0;outlineConnect=0;fontSize=13;" vertex="1" parent="1"><mxGeometry x="90" y="60" width="40" height="80" as="geometry"/></mxCell>
+<mxCell id="n5" value="Klient" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=0;outlineConnect=0;fontSize=13;" vertex="1" parent="1"><mxGeometry x="40" y="520" width="40" height="80" as="geometry"/></mxCell>
+<mxCell id="n6" value="Administrator" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=0;outlineConnect=0;fontSize=13;" vertex="1" parent="1"><mxGeometry x="150" y="1000" width="40" height="80" as="geometry"/></mxCell>
+<mxCell id="n7" value="" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n4"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n8" value="" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" edge="1" parent="1" source="n6" target="n4"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n9" value="Przesuń czas" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="60" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n10" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n4" target="n9"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n11" value="Dostarcz przelewy zewnętrzne" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="40" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n12" value="Wykonaj przelewy cykliczne" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="100" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n13" value="Nalicz odsetki (koniec miesiąca)" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="900" y="70" width="250" height="50" as="geometry"/></mxCell>
+<mxCell id="n14" value="«include»" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="n9" target="n11"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n15" value="«include»" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="n9" target="n12"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n16" value="«include»" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="n9" target="n13"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n17" value="Zostań nowym klientem" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="190" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n18" value="Zaloguj się" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="250" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n19" value="Otwórz rachunek" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="330" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n20" value="Wybierz opłatę (rach. firmowy)" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="330" width="250" height="50" as="geometry"/></mxCell>
+<mxCell id="n21" value="«extend»" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="n20" target="n19"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n22" value="Wpłać środki" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="410" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n23" value="Wypłać środki" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="480" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n24" value="Pobierz opłatę" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="960" y="560" width="200" height="50" as="geometry"/></mxCell>
+<mxCell id="n25" value="«include»" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="n23" target="n24"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n26" value="Przeglądaj historię (filtr)" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="550" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n27" value="Wykonaj przelew" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="560" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n28" value="«include»" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="n27" target="n24"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n29" value="Przelew wewnętrzny" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="520" y="660" width="180" height="50" as="geometry"/></mxCell>
+<mxCell id="n30" value="Przelew zewnętrzny" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="720" y="660" width="180" height="50" as="geometry"/></mxCell>
+<mxCell id="n31" value="Przelew natychmiastowy" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="920" y="660" width="200" height="50" as="geometry"/></mxCell>
+<mxCell id="n32" value="" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" edge="1" parent="1" source="n29" target="n27"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n33" value="" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" edge="1" parent="1" source="n30" target="n27"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n34" value="" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" edge="1" parent="1" source="n31" target="n27"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n35" value="Ustaw przelew cykliczny" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="760" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n36" value="Przeglądaj przelewy cykliczne" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="830" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n37" value="Anuluj przelew cykliczny" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="900" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n38" value="Kup instrument" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="860" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n39" value="Sprzedaj instrument" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="930" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n40" value="Otwórz rachunek inwestycyjny" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="640" y="790" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n41" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n17"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n42" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n18"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n43" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n19"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n44" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n22"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n45" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n23"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n46" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n26"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n47" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n27"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n48" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n35"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n49" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n36"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n50" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n37"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n51" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n38"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n52" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n39"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n53" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n5" target="n40"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="n54" value="Zmień cenę instrumentu" style="ellipse;whiteSpace=wrap;html=0;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="1015" width="230" height="50" as="geometry"/></mxCell>
+<mxCell id="n55" value="" style="endArrow=none;html=1;rounded=0;" edge="1" parent="1" source="n6" target="n54"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram></mxfile>

@@ -1,0 +1,26 @@
+# Poprzednia wersja projektu (tylko lokalnie)
+stara_wersja/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Java (na później)
+*.class
+out/
+
+# C++ (na później)
+build/
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# Narzędzia i edytory
+.playwright-mcp/
+.vscode/
+.idea/
+*.drawio.bkp
+*.drawio.dtmp

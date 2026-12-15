@@ -1,0 +1,66 @@
+# System bankowy: Python (C++ i Java w przygotowaniu)
+
+Program konsolowy symulujący kilka banków, ich klientów i rachunki. Po uruchomieniu są już przykładowe banki, klienci, rachunki i instrumenty finansowe.
+
+**Sprawozdanie:** [docs/README.md](docs/README.md).
+
+## Uruchomienie
+
+| Język | Wymagania | Polecenie (z folderu `python`) |
+|---|---|---|
+| Python | Python 3.9+ | `python main.py` |
+| Testy | Python 3.9+ | `python -m unittest discover -s tests -v` |
+
+## Menu
+
+- **Ekran startowy:** logowanie (wybór klienta), rejestracja nowego klienta, przesuwanie czasu, panel administratora.
+- **Panel klienta:** otwarcie rachunku, wpłata, wypłata, przelewy, historia rachunku (wszystko / wpływy / wydatki), inwestycje.
+- **Przelewy:** wewnętrzny, zewnętrzny, natychmiastowy, przelewy cykliczne (ustawienie, lista, anulowanie).
+- **Inwestycje:** otwarcie rachunku inwestycyjnego, kupno i sprzedaż instrumentów.
+- **Panel administratora:** zmiana ceny instrumentu.
+
+## Struktura (folder `python`)
+
+| Plik | Zawartość |
+|---|---|
+| `money.py` | `Money`: kwota w groszach, przeciążone operatory |
+| `errors.py` | `BankError`, `InsufficientFundsError` |
+| `repository.py` | `Repository[T]`: generyczne repozytorium |
+| `transaction.py` | `Transaction` (dataclass), `TransactionType` (enum) |
+| `fees.py` | `FeePolicy` (strategia) i `NoFee`, `FixedFee`, `PercentFee` |
+| `accounts.py` | `BankAccount` (ABC) i 4 rodzaje rachunków |
+| `instrument.py` | `Instrument`: instrument finansowy z ceną |
+| `customer.py` | `Customer`: klient i jego rachunki |
+| `bank.py` | `Bank`: bank i jego klienci |
+| `transfers.py` | `Transfer` (ABC), 3 rodzaje przelewów, `CyclicTransfer`, `PendingDelivery` |
+| `bank_system.py` | `BankSystem`: banki, klienci, przelewy, czas |
+| `console_app.py` | `ConsoleApp`: menu tekstowe |
+| `main.py` | dane przykładowe i start programu |
+| `tests/test_bank.py` | testy logiki biznesowej (`unittest`) |
+
+## Przyjęte uproszczenia
+
+- Kwoty są przechowywane w groszach jako nieujemne liczby całkowite. Ułamki grosza są odrzucane.
+- Czas to numer dnia, a miesiąc ma 30 dni. Czas przesuwa opcja „Przesuń czas”.
+- Wszystkie banki działają w jednym programie, więc przelew zewnętrzny trafia do innego banku tego samego systemu. Przelew wewnętrzny działa tylko w jednym banku, a zewnętrzny tylko między różnymi bankami.
+- Przelew zewnętrzny jest pobierany od razu, a odbiorca dostaje pieniądze następnego dnia. Przy zamykaniu programu przelewy w drodze są dostarczane.
+- Przelew cykliczny w tym samym banku jest przelewem wewnętrznym, do innego banku zewnętrznym. Gdy brakuje środków, jest pomijany do następnego terminu.
+- Ceny instrumentów zmienia administrator.
+- Po zamknięciu system nie przyjmuje już operacji. Dane znikają po zamknięciu programu.
+
+## Opłaty
+
+| Operacja | Opłata |
+|---|---|
+| Wypłata lub przelew z rachunku osobistego, oszczędnościowego i inwestycyjnego | brak |
+| Wypłata lub przelew z rachunku firmowego | 2.00 zł albo 1% kwoty (wybór przy otwieraniu) |
+| Przelew wewnętrzny i zewnętrzny | bez dodatkowej opłaty |
+| Przelew natychmiastowy | dodatkowo 5.00 zł |
+| Zakup i sprzedaż instrumentów | brak |
+
+Rachunek oszczędnościowy dostaje co miesiąc 1/12 z 5% salda (kapitalizacja miesięczna).
+
+## Diagramy
+
+Folder `diagramy`: `diagram_klas.drawio` i `diagram_przypadkow_uzycia.drawio`, do otwarcia na https://app.diagrams.net.
+Pliki są tworzone skryptem `generate_diagrams.py` (`python generate_diagrams.py` w folderze `diagramy`), a potem można je poprawiać ręcznie.
