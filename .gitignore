@@ -27,3 +27,6 @@ build/
 
 # Java: JUnit pobierany przez java/test.bat
 java/lib/
+
+# C++: Catch2 pobierany przez cpp/test.bat
+cpp/lib/

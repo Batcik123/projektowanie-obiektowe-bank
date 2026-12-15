@@ -1,6 +1,6 @@
 # 7. Testy
 
-Testy sprawdzają logikę biznesową bez interfejsu użytkownika. Te same scenariusze z tymi samymi oczekiwanymi kwotami posłużą do sprawdzenia wersji w Javie i C++. Dzięki temu wiadomo, że trzy implementacje zachowują się tak samo.
+Testy sprawdzają logikę biznesową bez interfejsu użytkownika. Te same scenariusze z tymi samymi oczekiwanymi kwotami sprawdzają wersje w Javie i C++. Dzięki temu wiadomo, że trzy implementacje zachowują się tak samo.
 
 ## 7.1. Uruchomienie
 
@@ -8,6 +8,7 @@ Testy sprawdzają logikę biznesową bez interfejsu użytkownika. Te same scenar
 |---|---|---|
 | Python | `python -m unittest discover -s tests -v` (z folderu `python`) | 38 testów, wszystkie zaliczone |
 | Java | `java\test.bat` (JUnit 5, przy pierwszym uruchomieniu pobiera `junit.jar`) | 36 testów, wszystkie zaliczone |
+| C++ | `cpp\test.bat` (Catch2, przy pierwszym uruchomieniu pobiera `catch.hpp`) | 35 przypadków testowych (92 asercje) i 9 sprawdzeń `static_assert`, wszystkie zaliczone |
 
 ## 7.2. Scenariusze
 
@@ -43,4 +44,25 @@ Wniosek: im więcej sprawdza kompilator, tym mniej testów potrzeba na „niepop
 
 ## 7.5. C++
 
-Do uzupełnienia: narzędzie testowe (do wyboru: biblioteka typu Catch2 albo proste asercje) i wyniki.
+Testy są w [`cpp/test/test_bank.cpp`](../cpp/test/test_bank.cpp) i używają biblioteki **Catch2** (wersja 2, jeden plik nagłówkowy). Wspólny stan startowy daje struktura `BaseFixture` użyta w `TEST_CASE_METHOD`: konstruktor przygotowuje dane jak `setUp`, a destruktor `~BankSystem()` zamyka system jak `tearDown`.
+
+| Test w Pythonie | W C++ | Dlaczego |
+|---|---|---|
+| `Money(0.5)`, `Money("100")` → `TypeError` | brak | konstruktor przyjmuje `long long`; tekst się nie skompiluje |
+| `Money(True)` → `TypeError` | `static_assert(!std::is_convertible_v<long long, Money>)` | konstruktor `explicit`: liczba nie zamieni się niejawnie w kwotę |
+| zmiana pola `Money`, `account.balance = ...` → `AttributeError` | brak | pola `private`, brak setterów: taki kod się nie skompiluje |
+| `get_customer(True)` → `TypeError` | `static_assert(!CanGetCustomer<bool>::value)` | wersja `bool` jest usunięta (`= delete`); sprawdzenie przez SFINAE w czasie kompilacji |
+| `get_accounts(3.14)` → `TypeError` | brak | wywołanie z niepasującym typem się nie skompiluje |
+| hash `Money` | brak | `Money` nie jest kluczem w kontenerze haszującym |
+| `with system:` zamyka system | `close()` wywołane dwa razy dostarcza przelew tylko raz | blok `with` odpowiada zakresowi obiektu; po zniszczeniu systemu nie da się już sprawdzić salda |
+| – | `static_assert`: brak kopiowania `BankAccount`, `Customer`, `BankSystem`, `Repository`; `Repository` można przenieść; klasy abstrakcyjne | reguły własności i abstrakcyjności sprawdza kompilator |
+| – | kopiowanie i przenoszenie `Transaction` | wymaganie zadania (konstruktory kopiujący i przenoszący) |
+| – | anulowany przelew cykliczny w drodze i tak dochodzi | sprawdza, że `shared_ptr` utrzymuje przelew w kolejce |
+| – | nieudane dodanie instrumentu (zła cena) nie zajmuje symbolu | `addInstrument` przyjmuje dane, a nie gotowy obiekt, więc musi wycofać wpis w `std::set` |
+| – | `getCustomer("0002")` (literał tekstowy) | sprawdza, że wersja `const char*` chroni przed usuniętą wersją `bool` |
+
+Wynik:
+
+```
+All tests passed (92 assertions in 35 test cases)
+```
