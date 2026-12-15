@@ -11,9 +11,9 @@ Projekt 1 z przedmiotu Projektowanie obiektowe. Celem jest zaprojektowanie jedne
 | [3. Implementacja w Pythonie](03-python.md) | realizacja wymaganych mechanizmów języka | gotowe |
 | [4. Implementacja w Javie](04-java.md) | realizacja wymaganych mechanizmów języka | gotowe |
 | [5. Implementacja w C++](05-cpp.md) | realizacja wymaganych mechanizmów języka | gotowe |
-| [6. Porównanie języków](06-porownanie.md) | te same mechanizmy w trzech językach | tabele gotowe, wnioski (6.3) do uzupełnienia |
+| [6. Porównanie języków](06-porownanie.md) | te same mechanizmy w trzech językach | gotowe |
 | [7. Testy](07-testy.md) | scenariusze testowe wspólne dla trzech wersji | gotowe |
-| [8. Wnioski](08-wnioski.md) | podsumowanie | do uzupełnienia |
+| [8. Wnioski](08-wnioski.md) | podsumowanie | gotowe |
 
 ## Uruchomienie
 

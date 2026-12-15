@@ -77,4 +77,36 @@
 
 ## 6.3. Wnioski z porównania
 
-Do uzupełnienia razem z [rozdziałem 8](08-wnioski.md).
+Porównanie tych samych klas w trzech językach pokazuje kilka powtarzających się wzorców.
+
+**1. Kiedy wykrywany jest błąd.** Ta sama reguła jest w każdym języku sprawdzana w innym momencie:
+
+| Reguła | Python | Java | C++ |
+|---|---|---|---|
+| nie można utworzyć obiektu klasy abstrakcyjnej | w czasie działania (`TypeError`) | kompilator | kompilator |
+| kwota to całkowita liczba groszy | w czasie działania (kontrola typu w `Money.__init__`) | kompilator (`long`) | kompilator (`long long`, `explicit`) |
+| pole prywatne | umowa (`_`, `__`) | kompilator | kompilator |
+| `get_customer(True)` | w czasie działania (osobna wersja dla `bool`) | kompilator (brak konwersji) | kompilator (`= delete`) |
+| encji nie można przypadkiem skopiować | nie dotyczy: przypisanie kopiuje referencję, nie obiekt | nie dotyczy: jak w Pythonie | kompilator (`= delete`); przypisanie domyślnie kopiuje cały obiekt |
+
+Im więcej sprawdza kompilator, tym mniej kodu obronnego i testów potrzeba: w Pythonie kontrola typów jest w kodzie `Money` i w testach, w Javie i C++ błędny kod po prostu się nie kompiluje.
+
+**2. Te same pojęcia, różne środki.** Każdy wymagany mechanizm dało się zrealizować w każdym języku, ale innymi środkami:
+- przeciążanie metod: wbudowane w Javie i C++, w Pythonie zastąpione przez `@singledispatchmethod` i argumenty domyślne;
+- przeciążanie operatorów: w Pythonie i C++ (`+`, `<`), w Javie zastąpione metodami (`plus`, `isLessThan`);
+- interfejs: osobna konstrukcja tylko w Javie; w Pythonie i C++ to klasa abstrakcyjna bez stanu;
+- klasa jako argument: w Pythonie klasa jest obiektem, w Javie przekazuje się referencję do konstruktora (`SavingsAccount::new`), w C++ typ jest argumentem szablonu (`openAccount<SavingsAccount>()`);
+- generyczność: w Pythonie tylko podpowiedź dla narzędzi, w Javie sprawdzana przy kompilacji i usuwana (*type erasure*), w C++ osobny kod dla każdego typu.
+
+**3. Cykl życia obiektu.** To największa różnica między językami. W Pythonie i Javie pamięcią zarządza środowisko, a moment usunięcia obiektu nie jest znany, więc zamknięcie systemu wymaga jawnej konstrukcji (`with`, `try-with-resources`). W C++ moment zniszczenia obiektu jest znany, więc to samo robi destruktor (RAII), a `finally` nie jest potrzebne. W zamian C++ wymaga zaprojektowania własności każdego obiektu (`unique_ptr`, `shared_ptr`, wskaźniki bez własności), czego dwa pozostałe języki nie wymagają wcale.
+
+**4. Polimorfizm domyślny i jawny.** W Pythonie i Javie każda metoda instancji jest wirtualna, a ograniczenie trzeba dodać (`final` w Javie, w Pythonie nie da się). W C++ jest odwrotnie: metoda jest polimorficzna tylko z `virtual`. Ten sam projekt (stały przebieg przelewu, zmienne szczegóły) wymaga więc `final` w Javie i po prostu braku `virtual` w C++.
+
+**5. Ilość kodu.** Ten sam program (bez testów, linie niepuste razem z komentarzami) to:
+
+| | Python | Java | C++ |
+|---|---|---|---|
+| pliki | 13 | 27 | 23 (`.h` + `.cpp`) |
+| linie | 1016 | 1264 | 1546 |
+
+Java ma więcej plików (jedna klasa publiczna na plik) i dłuższe zapisy (gettery, przeciążenia zamiast argumentów domyślnych). C++ ma najwięcej linii, bo każda klasa ma deklarację w nagłówku i definicje w pliku `.cpp`, a decyzje o kopiowaniu i własności są zapisane jawnie.
