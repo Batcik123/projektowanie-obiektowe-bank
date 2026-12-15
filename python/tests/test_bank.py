@@ -2,7 +2,7 @@
 
     python -m unittest discover -s tests -v
 
-Te same scenariusze posłużą do sprawdzenia wersji w Javie i C++.
+Te same scenariusze i kwoty sprawdzają też wersje w Javie i C++.
 """
 
 import io
