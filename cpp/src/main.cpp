@@ -11,8 +11,7 @@
 #include "BankSystem.h"
 #include "ConsoleApp.h"
 
-namespace {
-
+// Przykładowe dane: dwa banki, trzech klientów i dwa instrumenty.
 void addSampleData(BankSystem& system) {
     Bank& north = system.addBank("Bank Północny");
     Bank& south = system.addBank("Bank Południowy");
@@ -24,18 +23,15 @@ void addSampleData(BankSystem& system) {
     // Pierwszy rachunek (osobisty) ma indeks 0. Kwoty w groszach: 100000 = 1000.00 zł
     int day = system.getDay();
     jan.getAccounts()[0]->deposit(day, Money(100000));
-    jan.openAccount<SavingsAccount>().deposit(day, Money(500000));
+    jan.openSavingsAccount().deposit(day, Money(500000));
     anna.getAccounts()[0]->deposit(day, Money(200000));
-    anna.openAccount<InvestmentAccount>().deposit(day, Money(300000));
+    anna.openInvestmentAccount().deposit(day, Money(300000));
     piotr.getAccounts()[0]->deposit(day, Money(300000));
-    piotr.openAccount<BusinessAccount>(std::make_unique<FixedFee>(Money(200)))
-        .deposit(day, Money(1000000));
+    piotr.openBusinessAccount(std::make_unique<FixedFee>(Money(200))).deposit(day, Money(1000000));
 
     system.addInstrument("ABC", "Akcje ABC", Money(5000));
     system.addInstrument("XYZ", "Fundusz XYZ", Money(12000));
 }
-
-}  // namespace
 
 int main() {
 #ifdef _WIN32
@@ -44,12 +40,14 @@ int main() {
     SetConsoleCP(CP_UTF8);
 #endif
     try {
-        // Obiekt na stosie: destruktor ~BankSystem() wywoła close() przy wyjściu z bloku,
-        // także gdy poleci wyjątek (RAII).
+        // system to zmienna lokalna: przy wyjściu z bloku (także po wyjątku)
+        // destruktor ~BankSystem() sam wywoła close().
         BankSystem system;
         addSampleData(system);
-        ConsoleApp(system).run();
+        ConsoleApp app(system);
+        app.run();
     } catch (const std::exception& error) {
+        // Tu trafia np. koniec danych wejściowych.
         std::cout << "\nProgram przerwany: " << error.what() << '\n';
         std::cout << "System bankowy został zamknięty.\n";
         return 1;

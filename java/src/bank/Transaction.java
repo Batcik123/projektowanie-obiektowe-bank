@@ -1,12 +1,12 @@
 package bank;
 
 /**
- * Jeden wpis w historii. Rekord: pola są final, a konstruktor, gettery, equals,
- * hashCode i toString generuje kompilator (odpowiednik @dataclass(frozen=True)).
+ * Jeden wpis w historii. Rekord: kompilator sam tworzy konstruktor, gettery, equals,
+ * hashCode i toString, a pól nie da się zmienić (podobnie jak @dataclass(frozen=True) w Pythonie).
  */
 public record Transaction(int day, TransactionType kind, Money amount, String description) {
 
-    /** Konstruktor kompaktowy: sprawdza dane przed przypisaniem pól (odpowiednik __post_init__). */
+    /** Sprawdza dane, zanim zostaną zapisane w polach (jak __post_init__ w Pythonie). */
     public Transaction {
         if (day < 1) {
             throw new BankException("Dzień musi być liczbą od 1.");

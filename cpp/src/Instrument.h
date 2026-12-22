@@ -6,10 +6,9 @@
 #include "Money.h"
 
 // Instrument finansowy, np. akcje. Cenę może zmienić administrator.
-// Encja: obiekty porównywane są adresem, więc nie ma operator==.
 class Instrument {
 public:
-    Instrument(std::string symbol, std::string name, const Money& price);
+    Instrument(const std::string& symbol, const std::string& name, const Money& price);
 
     const std::string& getSymbol() const { return symbol; }
     const Money& getPrice() const { return price; }

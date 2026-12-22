@@ -2,13 +2,8 @@ package bank;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiFunction;
 
-/**
- * Klient: numer, dane, bank i lista rachunków. Encja: porównywana tożsamością.
- * final: konstruktor przekazuje "this" do openAccount, więc podklasa mogłaby dostać
- * niedokończony obiekt; bez podklas ten problem nie istnieje.
- */
+/** Klient: numer, imię i nazwisko, bank i lista rachunków. final: po tej klasie nie można dziedziczyć. */
 public final class Customer {
     private final int id;
     private final String firstName;
@@ -22,7 +17,7 @@ public final class Customer {
         this.lastName = lastName;
         this.bank = bank;
         // Każdy nowy klient od razu dostaje rachunek osobisty.
-        openAccount(PersonalAccount::new);
+        openPersonalAccount();
     }
 
     public int getId() {
@@ -42,14 +37,28 @@ public final class Customer {
         return List.copyOf(accounts);
     }
 
-    /**
-     * Tworzy rachunek przez podaną "fabrykę": funkcję (numer, właściciel) -> rachunek.
-     * Metoda generyczna: zwraca dokładnie ten typ, który tworzy fabryka, np.
-     * openAccount(SavingsAccount::new) zwraca SavingsAccount, a
-     * openAccount((n, o) -> new BusinessAccount(n, o, fee)) zwraca BusinessAccount.
-     */
-    public <A extends BankAccount> A openAccount(BiFunction<String, Customer, A> factory) {
-        A account = factory.apply(createAccountNumber(), this);
+    // --- Otwieranie rachunków. "this" to ten klient: rachunek zapamiętuje swojego właściciela. ---
+
+    public PersonalAccount openPersonalAccount() {
+        PersonalAccount account = new PersonalAccount(createAccountNumber(), this);
+        accounts.add(account);
+        return account;
+    }
+
+    public SavingsAccount openSavingsAccount() {
+        SavingsAccount account = new SavingsAccount(createAccountNumber(), this);
+        accounts.add(account);
+        return account;
+    }
+
+    public BusinessAccount openBusinessAccount(FeePolicy feePolicy) {
+        BusinessAccount account = new BusinessAccount(createAccountNumber(), this, feePolicy);
+        accounts.add(account);
+        return account;
+    }
+
+    public InvestmentAccount openInvestmentAccount() {
+        InvestmentAccount account = new InvestmentAccount(createAccountNumber(), this);
         accounts.add(account);
         return account;
     }

@@ -1,7 +1,5 @@
 #include "Transfers.h"
 
-#include <utility>
-
 #include "Customer.h"
 #include "Errors.h"
 
@@ -20,7 +18,7 @@ Transfer::Transfer(BankAccount& source, BankAccount& target, const Money& amount
 Money Transfer::chargeSender(int day) {
     std::string description =
         getName() + " do: " + target.getNumber() + " " + target.getOwner().getFullName();
-    // getName() i extraFee() są wirtualne: wywoła się wersja z podklasy.
+    // getName() i extraFee() są virtual: wywoła się wersja z podklasy.
     return source.withdraw(day, amount, description, extraFee());
 }
 
@@ -55,10 +53,15 @@ ExternalTransfer::ExternalTransfer(BankAccount& source, BankAccount& target, con
     }
 }
 
+InstantTransfer::InstantTransfer(BankAccount& source, BankAccount& target, const Money& amount)
+    : Transfer(source, target, amount) {
+}
+
 // --- CyclicTransfer ---
 
-CyclicTransfer::CyclicTransfer(std::shared_ptr<Transfer> transfer, int intervalDays, int currentDay)
-    : transfer(std::move(transfer)), intervalDays(intervalDays), nextDay(currentDay + intervalDays) {
+CyclicTransfer::CyclicTransfer(const std::shared_ptr<Transfer>& transfer, int intervalDays,
+                               int currentDay)
+    : transfer(transfer), intervalDays(intervalDays), nextDay(currentDay + intervalDays) {
     if (intervalDays <= 0) {
         throw BankError("Liczba dni musi być większa od zera.");
     }

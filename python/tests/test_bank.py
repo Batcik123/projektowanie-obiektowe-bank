@@ -5,17 +5,14 @@
 Te same scenariusze i kwoty sprawdzają też wersje w Javie i C++.
 """
 
-import io
 import os
 import sys
 import unittest
-from contextlib import redirect_stdout
 
+# Dopisujemy folder python do ścieżki, żeby testy widziały pliki programu.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from accounts import BusinessAccount, InvestmentAccount, SavingsAccount  # noqa: E402
 from bank_system import BankSystem  # noqa: E402
-from console_app import ConsoleApp  # noqa: E402
 from errors import BankError, InsufficientFundsError  # noqa: E402
 from fees import FixedFee, PercentFee  # noqa: E402
 from instrument import Instrument  # noqa: E402
@@ -58,22 +55,18 @@ class MoneyTest(unittest.TestCase):
             Transaction(1, TransactionType.DEPOSIT, Money(0), "zero")
 
     def test_only_whole_grosze(self):
-        for bad in [0.5, "100", True, None]:
+        for bad in [0.5, "100", None]:
             with self.assertRaises(TypeError):
                 Money(bad)
         with self.assertRaises(TypeError):
             Money(100) * 1.5
 
-    def test_immutable(self):
+    def test_grosze_read_only(self):
         money = Money(100)
+        # property bez settera: odczyt działa, przypisanie zgłasza AttributeError.
         with self.assertRaises(AttributeError):
-            money._grosze = 5
-        with self.assertRaises(AttributeError):
-            money.other = 1
-        self.assertEqual(money, Money(100))
-
-    def test_hashable(self):
-        self.assertEqual(len({Money(100), Money(100), Money(200)}), 2)
+            money.grosze = 5
+        self.assertEqual(money.grosze, 100)
 
 
 class BaseTest(unittest.TestCase):
@@ -118,7 +111,7 @@ class AccountTest(BaseTest):
             self.jan_acc.balance = zl("1000000")
 
     def test_business_fixed_fee(self):
-        account = self.jan.open_account(BusinessAccount, FixedFee(zl("2")))
+        account = self.jan.open_business_account(FixedFee(zl("2")))
         account.deposit(1, zl("100"))
         self.assertEqual(account.withdraw(1, zl("10")), zl("2"))
         self.assertEqual(account.balance, zl("88"))
@@ -126,12 +119,12 @@ class AccountTest(BaseTest):
         self.assertEqual(kinds, [TransactionType.DEPOSIT, TransactionType.WITHDRAWAL, TransactionType.FEE])
 
     def test_business_percent_fee(self):
-        account = self.jan.open_account(BusinessAccount, PercentFee(1))
+        account = self.jan.open_business_account(PercentFee(1))
         account.deposit(1, zl("1000"))
         self.assertEqual(account.withdraw(1, zl("250")), zl("2.50"))
 
     def test_fee_must_fit_in_balance(self):
-        account = self.jan.open_account(BusinessAccount, FixedFee(zl("2")))
+        account = self.jan.open_business_account(FixedFee(zl("2")))
         account.deposit(1, zl("10"))
         with self.assertRaises(InsufficientFundsError):
             account.withdraw(1, zl("9"))
@@ -148,7 +141,7 @@ class AccountTest(BaseTest):
         self.assertEqual(amounts, [zl("1000"), zl("250"), zl("10")])
 
     def test_savings_interest_at_month_end(self):
-        savings = self.jan.open_account(SavingsAccount)
+        savings = self.jan.open_savings_account()
         savings.deposit(1, zl("1200"))
         for _ in range(28):  # dzień 2..29
             self.system.next_day()
@@ -237,14 +230,10 @@ class OverloadTest(BaseTest):
     def test_get_customer_by_int_and_str(self):
         self.assertIs(self.system.get_customer(2), self.anna)
         self.assertIs(self.system.get_customer("0002"), self.anna)
-        with self.assertRaises(BankError) as caught:
+        with self.assertRaises(BankError):
             self.system.get_customer("abc")
-        # raise ... from: pierwotny błąd jest zachowany jako przyczyna.
-        self.assertIsInstance(caught.exception.__cause__, ValueError)
         with self.assertRaises(BankError):
             self.system.get_customer(99)
-        with self.assertRaises(TypeError):
-            self.system.get_customer(True)
 
     def test_get_accounts_by_bank_and_customer(self):
         self.assertEqual(self.system.get_accounts(self.north), [self.jan_acc, self.anna_acc])
@@ -253,21 +242,10 @@ class OverloadTest(BaseTest):
             self.system.get_accounts(3.14)
 
 
-class SessionTest(BaseTest):
-    def test_logout_even_after_error(self):
-        app = ConsoleApp(self.system)
-        # redirect_stdout: komunikat "Wylogowano" nie trafia do wyniku testów.
-        with redirect_stdout(io.StringIO()), self.assertRaises(BankError):
-            with app._logged_in(self.jan):
-                self.assertIs(app._customer, self.jan)
-                raise BankError("błąd w panelu")
-        self.assertIsNone(app._customer)
-
-
 class InvestmentTest(BaseTest):
     def setUp(self):
         super().setUp()
-        self.account = self.jan.open_account(InvestmentAccount)
+        self.account = self.jan.open_investment_account()
         self.account.deposit(1, zl("1000"))
         self.abc = Instrument("ABC", "Akcje ABC", zl("50"))
 

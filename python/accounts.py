@@ -11,8 +11,7 @@ from repository import Repository
 from transaction import Transaction, TransactionType
 
 if TYPE_CHECKING:
-    # Import tylko dla podpowiedzi typów: customer.py importuje ten moduł,
-    # więc zwykły import dałby import cykliczny.
+    # Customer jest tu tylko do podpowiedzi typów, bo customer.py sam importuje ten plik.
     from customer import Customer
 
 YEARLY_INTEREST_PERCENT = 5
@@ -20,13 +19,13 @@ MONTHS_IN_YEAR = 12
 
 
 class BankAccount(ABC):
-    """Wspólna część wszystkich rachunków."""
+    """Klasa abstrakcyjna: wspólna część wszystkich rachunków. Nie da się utworzyć jej obiektu."""
 
     def __init__(self, number: str, owner: Customer, fee_policy: FeePolicy) -> None:
         self._number = number
         self._owner = owner
         self._fee_policy = fee_policy  # kompozycja: rachunek "ma" strategię opłat
-        # Dwa podkreślenia: saldo zmieniają tylko metody deposit i withdraw.
+        # Hermetyzacja: saldo jest prywatne (dwa podkreślenia), zmieniają je tylko deposit i withdraw.
         self.__balance = Money(0)
         self._history = Repository[Transaction]()
 
@@ -40,6 +39,7 @@ class BankAccount(ABC):
 
     @property
     def balance(self) -> Money:
+        # Saldo można odczytać, ale nie można go przypisać z zewnątrz (brak settera).
         return self.__balance
 
     @property
@@ -52,7 +52,7 @@ class BankAccount(ABC):
         """Nazwa rodzaju rachunku. Każda podklasa musi ją podać."""
 
     def calculate_fee(self, amount: Money) -> Money:
-        """Opłata rachunku za wypłatę lub przelew. Liczy ją strategia."""
+        """Opłata rachunku za wypłatę lub przelew. Liczy ją strategia opłat."""
         return self._fee_policy.calculate_fee(amount)
 
     def deposit(self, day: int, amount: Money, description: str = "Wpłata") -> None:
@@ -70,7 +70,7 @@ class BankAccount(ABC):
     ) -> Money:
         """Pobiera kwotę, opłatę rachunku i dodatkową opłatę. Zwraca łączną opłatę.
 
-        Najpierw sprawdzenie, potem zmiana: po wyjątku saldo jest nietknięte.
+        Najpierw sprawdzamy, potem zmieniamy saldo, więc po wyjątku saldo się nie zmienia.
         """
         if amount.is_zero():
             raise BankError("Kwota musi być większa od zera.")
@@ -87,14 +87,14 @@ class BankAccount(ABC):
         return fee
 
     def end_of_month(self, day: int) -> None:
-        """Operacje na koniec miesiąca. Domyślnie nic; podklasy mogą to zmienić."""
+        """Operacje na koniec miesiąca. Tutaj nic; rachunek oszczędnościowy przesłania tę metodę."""
 
     def find_transactions(self, condition: Callable[[Transaction], bool]) -> list[Transaction]:
         """Zwraca wpisy z historii, które spełniają warunek (lambdę)."""
         return self._history.find(condition)
 
     def get_history_by_amount(self) -> list[Transaction]:
-        """Historia od największej kwoty. Money ma __lt__, więc może być kluczem sortowania."""
+        """Historia od największej kwoty. sorted porównuje kwoty przez < (Money.__lt__)."""
         return sorted(self._history, key=lambda t: t.amount, reverse=True)
 
     def get_contact_info(self) -> str:
@@ -110,6 +110,7 @@ class BankAccount(ABC):
 
 class PersonalAccount(BankAccount):
     def __init__(self, number: str, owner: Customer) -> None:
+        # Dziedziczenie: super() wywołuje konstruktor klasy BankAccount.
         super().__init__(number, owner, NoFee())
 
     @property

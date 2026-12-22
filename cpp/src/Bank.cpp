@@ -3,8 +3,9 @@
 Customer::AccountList Bank::getAccounts() const {
     Customer::AccountList result;
     for (const Customer* customer : customers) {
-        Customer::AccountList accounts = customer->getAccounts();
-        result.insert(result.end(), accounts.begin(), accounts.end());
+        for (BankAccount* account : customer->getAccounts()) {
+            result.push_back(account);
+        }
     }
     return result;
 }

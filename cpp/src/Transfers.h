@@ -7,9 +7,8 @@
 #include "Accounts.h"
 #include "Money.h"
 
-// Wspólna część wszystkich przelewów.
-// Przebieg (chargeSender, potem deliver) jest wspólny; podklasy zmieniają
-// tylko nazwę, dodatkową opłatę, opóźnienie i dodatkowe warunki.
+// Klasa abstrakcyjna dla wszystkich przelewów. Przebieg jest wspólny (najpierw chargeSender,
+// potem deliver), a podklasy zmieniają tylko nazwę, dodatkową opłatę, opóźnienie i warunki.
 class Transfer {
 public:
     virtual ~Transfer() = default;
@@ -22,7 +21,7 @@ public:
     virtual Money extraFee() const { return Money(0); }     // doliczana do opłaty rachunku
     virtual int deliveryDelay() const { return 0; }         // po ilu dniach dochodzą pieniądze
 
-    // Metody bez "virtual": podklasy nie zmieniają przebiegu przelewu.
+    // Metody bez virtual: podklasy nie zmieniają przebiegu przelewu.
     Money chargeSender(int day);  // pobiera kwotę i opłaty od nadawcy, zwraca opłatę
     void deliver(int day);        // wpłaca odbiorcy samą kwotę
 
@@ -56,17 +55,16 @@ public:
 // Do dowolnego banku, od razu, za dodatkową opłatą.
 class InstantTransfer final : public Transfer {
 public:
-    inline static const Money FEE{500};  // 5.00 zł; "inline static": definicja w klasie (C++17)
+    // static: jedna stała wspólna dla całej klasy; inline pozwala podać jej wartość od razu tutaj.
+    inline static const Money FEE = Money(500);  // 5.00 zł
 
-    // Nie "using Transfer::Transfer": odziedziczony konstruktor byłby nadal protected.
-    InstantTransfer(BankAccount& source, BankAccount& target, const Money& amount)
-        : Transfer(source, target, amount) {}
+    InstantTransfer(BankAccount& source, BankAccount& target, const Money& amount);
     std::string getName() const override { return "Przelew natychmiastowy"; }
     Money extraFee() const override { return FEE; }
 };
 
-// Przelew pobrany od nadawcy, który czeka na dostarczenie.
-// shared_ptr: ten sam przelew może być jednocześnie w kolejce i w przelewie cyklicznym.
+// Przelew pobrany od nadawcy, który czeka na dostarczenie do odbiorcy.
+// shared_ptr: ten sam przelew może być naraz w kolejce i w przelewie cyklicznym.
 // Gdy przelew cykliczny zostanie anulowany, czekający przelew nadal istnieje.
 struct PendingDelivery {
     std::shared_ptr<Transfer> transfer;
@@ -77,7 +75,7 @@ struct PendingDelivery {
 // Kompozycja zamiast dziedziczenia: zawiera obiekt Transfer, więc może powtarzać każdy rodzaj przelewu.
 class CyclicTransfer {
 public:
-    CyclicTransfer(std::shared_ptr<Transfer> transfer, int intervalDays, int currentDay);
+    CyclicTransfer(const std::shared_ptr<Transfer>& transfer, int intervalDays, int currentDay);
 
     const Transfer& getTransfer() const { return *transfer; }
     int getNextDay() const { return nextDay; }
@@ -86,7 +84,7 @@ public:
     friend std::ostream& operator<<(std::ostream& out, const CyclicTransfer& cyclic);
 
 private:
-    // Klasa zaprzyjaźniona: tylko BankSystem może przesunąć termin i wykonać przelew.
+    // friend class: tylko BankSystem może przesunąć termin i wykonać przelew.
     friend class BankSystem;
     void scheduleNext() { nextDay += intervalDays; }
 

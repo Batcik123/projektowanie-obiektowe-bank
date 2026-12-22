@@ -6,7 +6,7 @@ from money import Money
 
 
 class FeePolicy(ABC):
-    """Strategia naliczania opłaty za wypłatę lub przelew z rachunku."""
+    """Strategia opłat za wypłatę lub przelew. Każda podklasa przesłania calculate_fee."""
 
     @abstractmethod
     def calculate_fee(self, amount: Money) -> Money:

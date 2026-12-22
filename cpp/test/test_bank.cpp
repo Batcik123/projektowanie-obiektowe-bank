@@ -1,20 +1,16 @@
 // Testy logiki biznesowej (Catch2). Uruchomienie z folderu cpp: test.bat
 // Te same scenariusze i kwoty co w testach Pythona i Javy.
 
-#include <iostream>
+#include <memory>
 #include <sstream>
-#include <stdexcept>
-#include <type_traits>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "catch.hpp"
 
 #include "BankSystem.h"
-#include "ConsoleApp.h"
 #include "Errors.h"
-
-namespace {
 
 Money zl(const std::string& amount) {
     return Money::parse(amount);
@@ -36,28 +32,6 @@ struct BaseFixture {
     BaseFixture() { janAcc.deposit(1, zl("1000")); }
 };
 
-// Sprawdzenie w czasie kompilacji (SFINAE): czy getCustomer da się wywołać z argumentem typu T.
-template <typename T, typename = void>
-struct CanGetCustomer : std::false_type {};
-template <typename T>
-struct CanGetCustomer<T, std::void_t<decltype(std::declval<BankSystem&>().getCustomer(std::declval<T>()))>>
-    : std::true_type {};
-
-}  // namespace
-
-// --- Reguły sprawdzane przez kompilator ---
-// W Pythonie te same reguły sprawdzają testy w czasie działania (TypeError, AttributeError).
-static_assert(!std::is_convertible_v<long long, Money>, "Money tylko jawnie (explicit)");
-static_assert(!std::is_copy_constructible_v<BankAccount>, "rachunek ma tożsamość: bez kopii");
-static_assert(!std::is_copy_constructible_v<Customer>, "klient: bez kopii");
-static_assert(!std::is_copy_constructible_v<BankSystem>, "system: bez kopii");
-static_assert(!std::is_copy_constructible_v<Repository<Customer>>, "repozytorium jest właścicielem");
-static_assert(std::is_move_constructible_v<Repository<Customer>>, "własność można przenieść");
-static_assert(std::is_abstract_v<BankAccount> && std::is_abstract_v<Transfer> &&
-                  std::is_abstract_v<FeePolicy>, "klasy abstrakcyjne");
-static_assert(CanGetCustomer<int>::value && CanGetCustomer<std::string>::value, "przeciążenia");
-static_assert(!CanGetCustomer<bool>::value, "getCustomer(bool) = delete");
-
 // --- Money ---
 
 TEST_CASE("Money: parsowanie tekstu", "[money]") {
@@ -78,7 +52,7 @@ TEST_CASE("Money: przeciążone operatory", "[money]") {
     REQUIRE((zl("1") < zl("2") && zl("2") <= zl("2") && zl("3") > zl("2")));
     REQUIRE(Money(1205).toString() == "12.05 zł");
     std::ostringstream out;
-    out << Money(5);  // operator<< jako funkcja zaprzyjaźniona
+    out << Money(5);  // operator<< jako funkcja zaprzyjaźniona (friend)
     REQUIRE(out.str() == "0.05 zł");
 }
 
@@ -87,7 +61,7 @@ TEST_CASE("Money: nigdy ujemne", "[money]") {
     REQUIRE_THROWS_AS(zl("1") - zl("2"), BankError);
 }
 
-TEST_CASE("Transaction: walidacja w konstruktorze, kopiowanie i przenoszenie", "[money]") {
+TEST_CASE("Transaction: sprawdzanie danych w konstruktorze, kopiowanie i przenoszenie", "[money]") {
     REQUIRE_THROWS_AS(Transaction(0, TransactionType::Deposit, Money(100), "zły dzień"), BankError);
     REQUIRE_THROWS_AS(Transaction(1, TransactionType::Deposit, Money(0), "zero"), BankError);
 
@@ -103,7 +77,7 @@ TEST_CASE("Transaction: walidacja w konstruktorze, kopiowanie i przenoszenie", "
 
 TEST_CASE_METHOD(BaseFixture, "Nowy klient ma rachunek osobisty", "[account]") {
     BankAccount* first = anna.getAccounts()[0];
-    REQUIRE(first->getTypeName() == "Rachunek osobisty");  // wywołanie wirtualne przez wskaźnik bazowy
+    REQUIRE(first->getTypeName() == "Rachunek osobisty");  // virtual: wywoła się wersja z PersonalAccount
     REQUIRE(first->getNumber() == "0002-1");
 }
 
@@ -123,7 +97,7 @@ TEST_CASE_METHOD(BaseFixture, "Kwota zero jest odrzucana", "[account]") {
 }
 
 TEST_CASE_METHOD(BaseFixture, "Rachunek firmowy: stała opłata", "[account]") {
-    auto& account = jan.openAccount<BusinessAccount>(std::make_unique<FixedFee>(zl("2")));
+    BusinessAccount& account = jan.openBusinessAccount(std::make_unique<FixedFee>(zl("2")));
     account.deposit(1, zl("100"));
     REQUIRE(account.withdraw(1, zl("10")) == zl("2"));
     REQUIRE(account.getBalance() == zl("88"));
@@ -136,13 +110,13 @@ TEST_CASE_METHOD(BaseFixture, "Rachunek firmowy: stała opłata", "[account]") {
 }
 
 TEST_CASE_METHOD(BaseFixture, "Rachunek firmowy: opłata procentowa", "[account]") {
-    auto& account = jan.openAccount<BusinessAccount>(std::make_unique<PercentFee>(1));
+    BusinessAccount& account = jan.openBusinessAccount(std::make_unique<PercentFee>(1));
     account.deposit(1, zl("1000"));
     REQUIRE(account.withdraw(1, zl("250")) == zl("2.50"));
 }
 
 TEST_CASE_METHOD(BaseFixture, "Opłata musi zmieścić się w saldzie", "[account]") {
-    auto& account = jan.openAccount<BusinessAccount>(std::make_unique<FixedFee>(zl("2")));
+    BusinessAccount& account = jan.openBusinessAccount(std::make_unique<FixedFee>(zl("2")));
     account.deposit(1, zl("10"));
     REQUIRE_THROWS_AS(account.withdraw(1, zl("9")), InsufficientFundsError);
 }
@@ -166,7 +140,7 @@ TEST_CASE_METHOD(BaseFixture, "Historia od największej kwoty (std::sort)", "[ac
 }
 
 TEST_CASE_METHOD(BaseFixture, "Odsetki na koniec miesiąca", "[account]") {
-    auto& savings = jan.openAccount<SavingsAccount>();
+    SavingsAccount& savings = jan.openSavingsAccount();
     savings.deposit(1, zl("1200"));
     for (int i = 0; i < 28; ++i) {  // dzień 2..29
         system.nextDay();
@@ -231,7 +205,7 @@ TEST_CASE_METHOD(BaseFixture, "Zamknięcie dostarcza przelewy w drodze, tylko ra
 
 TEST_CASE_METHOD(BaseFixture, "Przelew cykliczny", "[transfer]") {
     CyclicTransfer& cyclic = system.addCyclicTransfer(janAcc, annaAcc, zl("100"), 2);
-    // dynamic_cast sprawdza rzeczywisty typ obiektu (odpowiednik isinstance / instanceof).
+    // dynamic_cast sprawdza prawdziwy typ obiektu (jak isinstance w Pythonie i instanceof w Javie).
     REQUIRE(dynamic_cast<const InternalTransfer*>(&cyclic.getTransfer()) != nullptr);
     system.nextDay();  // dzień 2
     REQUIRE(annaAcc.getBalance() == Money(0));
@@ -257,7 +231,7 @@ TEST_CASE_METHOD(BaseFixture, "Przelew cykliczny bez środków jest pomijany", "
 
 TEST_CASE_METHOD(BaseFixture, "Anulowanie przelewu cyklicznego", "[transfer]") {
     CyclicTransfer& cyclic = system.addCyclicTransfer(janAcc, annaAcc, zl("100"), 1);
-    system.cancelCyclicTransfer(cyclic);  // od tej chwili referencja cyclic jest nieważna
+    system.cancelCyclicTransfer(cyclic);  // od tej chwili referencji cyclic nie wolno używać
     system.nextDay();
     REQUIRE(annaAcc.getBalance() == Money(0));
     REQUIRE(system.getCyclicTransfers(jan).empty());
@@ -277,21 +251,8 @@ TEST_CASE_METHOD(BaseFixture, "Anulowany przelew cykliczny w drodze i tak dochod
 TEST_CASE_METHOD(BaseFixture, "getCustomer: przeciążenia dla int i tekstu", "[overload]") {
     REQUIRE(&system.getCustomer(2) == &anna);
     REQUIRE(&system.getCustomer(std::string("0002")) == &anna);
-    REQUIRE(&system.getCustomer("0002") == &anna);  // const char*, nie bool
     REQUIRE_THROWS_AS(system.getCustomer(99), BankError);
-
-    // Wyjątek zagnieżdżony: pierwotny błąd z std::stoi jest zachowany jako przyczyna.
-    bool causeKept = false;
-    try {
-        system.getCustomer("abc");
-    } catch (const BankError& error) {
-        try {
-            std::rethrow_if_nested(error);
-        } catch (const std::invalid_argument&) {
-            causeKept = true;
-        }
-    }
-    REQUIRE(causeKept);
+    REQUIRE_THROWS_AS(system.getCustomer(std::string("abc")), BankError);
 }
 
 TEST_CASE_METHOD(BaseFixture, "getAccounts: przeciążenia dla banku i klienta", "[overload]") {
@@ -299,33 +260,14 @@ TEST_CASE_METHOD(BaseFixture, "getAccounts: przeciążenia dla banku i klienta",
     REQUIRE(system.getAccounts(piotr) == BankSystem::AccountList{&piotrAcc});
 }
 
-// --- Sesja ---
-
-TEST_CASE_METHOD(BaseFixture, "Wylogowanie także po błędzie (RAII)", "[session]") {
-    ConsoleApp app(system);
-    std::ostringstream captured;
-    std::streambuf* original = std::cout.rdbuf(captured.rdbuf());  // komunikat "Wylogowano" nie trafia na ekran
-    REQUIRE_THROWS_AS(app.withSession(jan,
-                                      [&] {
-                                          REQUIRE(app.getLoggedInCustomer() == &jan);
-                                          throw BankError("błąd w panelu");
-                                      }),
-                      BankError);
-    std::cout.rdbuf(original);
-    REQUIRE(app.getLoggedInCustomer() == nullptr);
-    REQUIRE(captured.str().find("Wylogowano: Jan Kowalski") != std::string::npos);
-}
-
 // --- Inwestycje ---
 
-namespace {
 struct InvestmentFixture : BaseFixture {
-    InvestmentAccount& account = jan.openAccount<InvestmentAccount>();
+    InvestmentAccount& account = jan.openInvestmentAccount();
     Instrument abc{"ABC", "Akcje ABC", zl("50")};
 
     InvestmentFixture() { account.deposit(1, zl("1000")); }
 };
-}  // namespace
 
 TEST_CASE_METHOD(InvestmentFixture, "Kupno i sprzedaż", "[investment]") {
     account.buy(1, abc, 4);

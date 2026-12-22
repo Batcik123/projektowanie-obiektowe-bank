@@ -1,236 +1,103 @@
 # 2. Architektura
 
-Architektura jest wspólna dla trzech implementacji. Nazwy klas i metod są takie same, a różnice wynikają tylko z konstrukcji danego języka.
+Projekt jest wspólny dla trzech wersji. Klasy i ich zadania są takie same, a różnice wynikają tylko z języka.
 
-## 2.1. Warstwy
+## 2.1. Części programu
 
-| Warstwa | Klasy | Odpowiedzialność |
+| Część | Klasy | Za co odpowiada |
 |---|---|---|
-| Interfejs użytkownika | `ConsoleApp`, `main` | czytanie danych, wypisywanie wyników, tworzenie i łączenie obiektów |
-| Koordynacja | `BankSystem` | jedno wejście dla interfejsu; to, co dotyczy wielu banków: numery klientów, przelewy, czas, instrumenty |
-| Domena | `Bank`, `Customer`, `BankAccount` i podklasy, `FeePolicy` i podklasy, `Transfer` i podklasy, `CyclicTransfer`, `Transaction`, `Instrument` | reguły biznesowe |
-| Elementy podstawowe | `Money`, `Repository<T>`, `BankError` | małe typy ogólnego przeznaczenia |
+| Menu | `ConsoleApp`, `main` | czyta to, co wpisuje użytkownik, i wypisuje wyniki; `main` tworzy przykładowe dane |
+| System | `BankSystem` | łączy wszystkie banki: nadaje numery klientom, wykonuje przelewy, przesuwa czas |
+| Logika banku | `Bank`, `Customer`, rachunki, opłaty, przelewy, `Transaction`, `Instrument` | zasady działania banku |
+| Klasy pomocnicze | `Money`, `Repository<T>`, `BankError` | kwoty, przechowywanie list obiektów, błędy |
 
-**Zasada zależności:** klasa korzysta tylko z klas swojej lub niższej warstwy. Domena nie wypisuje tekstu i nie czyta klawiatury. Nawet `BankSystem.next_day()` nie wypisuje komunikatów, tylko je zwraca, a wypisuje je `ConsoleApp`.
+Klasy logiki banku nic nie wypisują na ekran i nic nie czytają z klawiatury. Robi to tylko menu. Nawet `BankSystem.next_day()` nie wypisuje komunikatów, tylko je zwraca, a wypisuje je `ConsoleApp`.
 
 Dzięki temu:
-- logikę można testować bez interfejsu (testy wywołują domenę bezpośrednio);
-- domenę można przenieść do innego języka klasa po klasie, a zmienia się tylko obsługa wejścia i wyjścia;
-- interfejs można wymienić (np. na graficzny) bez zmiany domeny.
+- testy sprawdzają logikę banku bez menu;
+- przy przepisywaniu programu do innego języka logikę można przenosić klasa po klasie, a zmienia się tylko menu.
 
 ## 2.2. Kto czym zarządza
 
-```
-BankSystem ─┬─◆ Bank ──o Customer ─◆ BankAccount ─┬─◆ FeePolicy               (strategia opłat)
-            │                                     └─◆ Repository<Transaction> (historia)
-            ├─◆ Instrument
-            ├─◆ CyclicTransfer ─◆ Transfer
-            └─◆ PendingDelivery ── Transfer
-```
-◆ – kompozycja (właściciel tworzy część, część nie istnieje bez niego), o – agregacja.
+- `BankSystem` przechowuje wszystkie banki, klientów, instrumenty, przelewy cykliczne i przelewy w drodze.
+- `Bank` ma listę swoich klientów.
+- `Customer` tworzy i przechowuje swoje rachunki.
+- Każdy rachunek ma obiekt opłaty (`FeePolicy`) i historię transakcji.
+- Przelew cykliczny (`CyclicTransfer`) ma w sobie zwykły przelew, który powtarza.
 
-Obiekt tworzy ten, kto ma potrzebne dane:
-- `BankSystem` tworzy klientów, bo zna liczbę klientów wszystkich banków i nadaje unikalne numery (0001, 0002, …);
-- `Customer` tworzy swoje rachunki, bo zna swój numer i liczbę rachunków (numer rachunku 0001-2);
-- przelewy tworzy interfejs (z wyboru użytkownika) albo `BankSystem` (przelewy cykliczne), a wykonuje je `BankSystem`.
+Na diagramie klas są dwa rodzaje „posiadania”:
+- **kompozycja** (pełny romb): część należy do całości i bez niej nie istnieje, np. rachunek bez klienta;
+- **agregacja** (pusty romb): całość tylko zna części, np. bank ma listę klientów, ale klientów tworzy i przechowuje `BankSystem`.
+
+Obiekt tworzy ta klasa, która ma potrzebne dane:
+- `BankSystem` tworzy klientów, bo zna wszystkich klientów i może nadać każdemu inny numer (0001, 0002, …);
+- `Customer` tworzy swoje rachunki, bo zna swój numer i liczbę swoich rachunków (numer rachunku to np. 0001-2);
+- przelew tworzy menu (z wyboru użytkownika) albo `BankSystem` (przelew cykliczny), a wykonuje go zawsze `BankSystem`.
 
 ## 2.3. Diagram klas
 
 ![Diagram klas](img/diagram_klas.png)
 
-Plik źródłowy draw.io: [`diagramy/diagram_klas.drawio`](../diagramy/diagram_klas.drawio). Nazwy pól i metod są według wersji w Pythonie; klasy i powiązania są takie same w Javie i C++. Poniżej ta sama struktura w wersji tekstowej (Mermaid), podzielona na dwie części.
+Plik draw.io: [`diagramy/diagram_klas.drawio`](../diagramy/diagram_klas.drawio). Nazwy pól i metod są według wersji w Pythonie. W Javie i C++ nazwy są zapisane według zwyczajów tych języków (np. `getBalance()` zamiast `balance`), ale klasy i powiązania są takie same.
 
-### Rachunki, opłaty i klienci
+## 2.4. Mechanizmy obiektowe w projekcie
 
-```mermaid
-classDiagram
-    direction TB
-    class BankSystem {
-        -Repository~Bank~ banks
-        -Repository~Customer~ customers
-        -Repository~Instrument~ instruments
-        -set instrument_symbols
-        -int day
-        +add_customer(first, last, bank) Customer
-        +get_customer(id) Customer
-        +get_accounts(owner) list
-        +execute_transfer(transfer) Money
-        +next_day() list
-        +close()
-    }
-    class Bank {
-        -str name
-        -Repository~Customer~ customers
-        +get_accounts() list
-    }
-    class Customer {
-        -int id
-        -str first_name
-        -str last_name
-        +full_name str
-        +open_account(account_class, args) BankAccount
-    }
-    class BankAccount {
-        <<abstract>>
-        -str number
-        -Money balance
-        -FeePolicy fee_policy
-        -Repository~Transaction~ history
-        +type_name()* str
-        +calculate_fee(amount) Money
-        +deposit(day, amount, description)
-        +withdraw(day, amount, description, extra_fee) Money
-        +end_of_month(day)
-        +find_transactions(condition) list
-        +get_history_by_amount() list
-    }
-    class PersonalAccount
-    class SavingsAccount {
-        +end_of_month(day)
-    }
-    class BusinessAccount
-    class InvestmentAccount {
-        -dict portfolio
-        +buy(day, instrument, quantity)
-        +sell(day, instrument, quantity)
-        +get_portfolio_value() Money
-    }
-    class FeePolicy {
-        <<abstract>>
-        +calculate_fee(amount)* Money
-    }
-    class NoFee
-    class FixedFee {
-        -Money fee
-    }
-    class PercentFee {
-        -int percent
-    }
-    class Instrument {
-        -str symbol
-        -Money price
-    }
-    class Transaction {
-        <<dataclass>>
-        +int day
-        +TransactionType kind
-        +Money amount
-        +str description
-    }
-    class TransactionType {
-        <<enumeration>>
-        DEPOSIT
-        WITHDRAWAL
-        FEE
-    }
+Tabela odpowiada tabeli z treści zadania. Szczegóły dla każdego języka są w rozdziałach 3–5.
 
-    BankSystem "1" *-- "0..*" Bank
-    BankSystem "1" *-- "0..*" Customer
-    BankSystem "1" *-- "0..*" Instrument
-    Bank "1" o-- "0..*" Customer
-    Customer "1" *-- "1..*" BankAccount
-    BankAccount --> Customer : owner
-    BankAccount "1" *-- "1" FeePolicy
-    BankAccount "1" *-- "0..*" Transaction : historia
-    Transaction --> TransactionType
-    BankAccount <|-- PersonalAccount
-    BankAccount <|-- SavingsAccount
-    BankAccount <|-- BusinessAccount
-    BankAccount <|-- InvestmentAccount
-    InvestmentAccount --> Instrument : portfel
-    FeePolicy <|-- NoFee
-    FeePolicy <|-- FixedFee
-    FeePolicy <|-- PercentFee
-```
-
-### Przelewy
-
-```mermaid
-classDiagram
-    direction TB
-    class BankSystem {
-        -list pending
-        -Repository~CyclicTransfer~ cyclic_transfers
-        +execute_transfer(transfer) Money
-        +add_cyclic_transfer(source, target, amount, days) CyclicTransfer
-        +next_day() list
-    }
-    class Transfer {
-        <<abstract>>
-        -BankAccount source
-        -BankAccount target
-        -Money amount
-        +name()* str
-        +extra_fee() Money
-        +delivery_delay() int
-        +charge_sender(day) Money
-        +deliver(day)
-    }
-    class InternalTransfer {
-        ten sam bank
-    }
-    class ExternalTransfer {
-        inny bank
-        +delivery_delay() int
-    }
-    class InstantTransfer {
-        dowolny bank
-        +extra_fee() Money
-    }
-    class CyclicTransfer {
-        -int interval_days
-        -int next_day
-        +is_due(day) bool
-        +schedule_next()
-    }
-    class PendingDelivery {
-        <<dataclass>>
-        +Transfer transfer
-        +int day
-    }
-    class BankAccount {
-        <<abstract>>
-    }
-
-    Transfer <|-- InternalTransfer
-    Transfer <|-- ExternalTransfer
-    Transfer <|-- InstantTransfer
-    Transfer --> BankAccount : source, target
-    CyclicTransfer "1" *-- "1" Transfer
-    PendingDelivery --> Transfer
-    BankSystem "1" *-- "0..*" CyclicTransfer
-    BankSystem "1" *-- "0..*" PendingDelivery
-    BankSystem ..> Transfer : wykonuje
-```
-
-`Money`, `Repository<T>` i wyjątki są używane przez prawie wszystkie klasy, więc pominięto je w diagramach Mermaid dla czytelności. Są na pełnym diagramie draw.io.
-
-## 2.4. Przebieg przykładowej operacji: przelew natychmiastowy
-
-1. `ConsoleApp` tworzy obiekt `InstantTransfer(source, target, amount)`. Konstruktor sprawdza, czy rachunki są różne, a kwota większa od zera.
-2. `BankSystem.execute_transfer(transfer)` sprawdza, czy system jest otwarty.
-3. `transfer.charge_sender(day)` wywołuje `source.withdraw(day, amount, opis, extra_fee=5 zł)`.
-4. `withdraw` pyta strategię opłat rachunku o opłatę, dodaje 5 zł i sprawdza saldo. Przy braku środków zgłasza `InsufficientFundsError` przed jakąkolwiek zmianą. W przeciwnym razie zmniejsza saldo, zapisuje historię i zwraca opłatę.
-5. `delivery_delay()` zwraca 0, więc `BankSystem` od razu wywołuje `transfer.deliver(day)`, czyli `target.deposit(...)`.
-6. Opłata wraca do `ConsoleApp`, który ją wypisuje.
-
-`execute_transfer` nie sprawdza, jakiego rodzaju jest przelew. Opłatę, opóźnienie i warunki podaje sam obiekt. To główne miejsce, w którym projekt korzysta z polimorfizmu.
-
-## 2.5. Najważniejsze decyzje projektowe
-
-| Decyzja | Uzasadnienie | Odrzucona alternatywa |
+| Mechanizm | Co to znaczy | Gdzie w projekcie |
 |---|---|---|
-| `Money` jako klasa, kwota w groszach (liczba całkowita) | brak błędów zaokrągleń; reguły kwot (nieujemna, niezmienna, parsowanie, format) w jednym miejscu; wymagane przeciążanie operatorów | `float` (błędy zaokrągleń); `Decimal` (brak odpowiednika w C++); goła liczba `int` (reguły rozproszone po kodzie) |
-| `Money` niezmienne | właściwość `balance` zwraca obiekt, więc zmienne `Money` złamałoby hermetyzację salda; poprawny hash; bezpieczna wartość domyślna argumentu | zwracanie kopii przy każdym odczycie |
-| `BankAccount` abstrakcyjny | nie istnieje „zwykły” rachunek; wspólna logika w jednym miejscu | – |
-| Opłaty przez kompozycję (`FeePolicy`) | rodzaj opłaty jest niezależny od rodzaju rachunku i wybierany w trakcie działania programu | podklasy dla każdej kombinacji rachunek × opłata |
-| `NoFee` zamiast braku strategii | brak sprawdzania „czy jest strategia” w `withdraw` (wzorzec Null Object) | `None` / `null` / `nullptr` |
-| `end_of_month` jako pusta metoda bazowa | tylko jeden rodzaj rachunku coś w niej robi | metoda abstrakcyjna (puste implementacje w trzech klasach) |
-| Przelewy jako hierarchia klas | zachowanie zależne od typu transakcji; nowy rodzaj przelewu to nowa klasa bez zmian w `BankSystem`; przelew można przechować i wykonać później (wzorzec Command) | metody `internal_transfer()`, `external_transfer()`, … w `BankSystem` |
-| Stały przebieg przelewu w klasie bazowej | podklasy zmieniają tylko szczegóły: nazwę, opłatę, opóźnienie (wzorzec Template Method) | każda podklasa z własnym `execute()` |
-| Sprawdzanie poprawności w konstruktorach | niepoprawny obiekt nie może powstać, więc wykonanie nie musi tego sprawdzać | sprawdzanie przy wykonaniu |
-| Przelew wie „co”, `BankSystem` wie „kiedy” | przelew nie zależy od kolejki i kalendarza systemu | przelew sam dodaje się do kolejki (zależność w górę) |
-| `CyclicTransfer` zawiera dowolny `Transfer` | „cykliczny” jest niezależne od rodzaju przelewu | podklasy `CyclicInternalTransfer`, … |
-| Generyczne `Repository<T>` | jeden kod przechowywania dla sześciu typów; zwraca kopie | osobne listy i metody w każdej klasie |
-| Symulowany czas | powtarzalne wyniki, łatwe testy i pokazy | zegar systemowy |
-| Jawne zamykanie systemu (`close`) | dostarczenie przelewów w drodze w przewidywalnym momencie | poleganie na destruktorze / odśmiecaczu (w Pythonie i Javie moment nie jest gwarantowany) |
+| Klasy i obiekty | klasa to opis, a obiekt to konkretna rzecz utworzona według tego opisu | `Bank`, `Customer`, `BankAccount`, `Transaction`; każdy klient to osobny obiekt klasy `Customer` |
+| Hermetyzacja | obiekt ukrywa swoje dane i pozwala je zmieniać tylko przez swoje metody | saldo rachunku można z zewnątrz tylko odczytać; zmieniają je tylko `deposit` i `withdraw`, które sprawdzają kwotę i zapisują historię |
+| Abstrakcja | klasa opisuje to, co wspólne, ale nie da się utworzyć jej obiektu | `BankAccount`, `Transfer`, `FeePolicy`: nie ma „rachunku w ogóle”, zawsze jest konkretny rodzaj |
+| Dziedziczenie | klasa przejmuje pola i metody innej klasy i dodaje swoje | 4 rodzaje rachunków dziedziczą po `BankAccount`, 3 rodzaje przelewów po `Transfer`, 3 rodzaje opłat po `FeePolicy` |
+| Polimorfizm | to samo wywołanie działa inaczej dla różnych rodzajów obiektów | `execute_transfer` działa dla każdego przelewu, a opłatę i termin podaje sam przelew; `end_of_month` coś robi tylko na rachunku oszczędnościowym |
+| Kompozycja | obiekt składa się z innych obiektów | rachunek ma obiekt opłaty i historię; klient ma rachunki; przelew cykliczny ma zwykły przelew |
+| Przesłanianie metod | podklasa podaje własną wersję metody z klasy bazowej | `calculate_fee` w `NoFee`, `FixedFee`, `PercentFee`; `type_name` w każdym rachunku; `extra_fee` w `InstantTransfer` |
+| Przeciążanie metod | kilka wersji metody o tej samej nazwie, różniących się argumentami | `get_customer` (numer jako liczba albo jako tekst), `get_accounts` (dla banku albo dla klienta) |
+| Przeciążanie operatorów | własne znaczenie znaków `+`, `<`, `==` dla swojej klasy | `Money`: kwota + kwota, porównywanie kwot |
+| Szablony i generyki | jedna klasa działa dla różnych typów | `Repository<T>` przechowuje banki, klientów, instrumenty i przelewy cykliczne (w Pythonie i Javie także historię rachunku) |
+| Funkcje lambda | krótka funkcja bez nazwy, podawana jako argument | filtry historii (tylko wpływy, tylko wydatki), sortowanie historii od największej kwoty |
+| Wyjątki | sposób zgłoszenia błędu, który przerywa operację | `InsufficientFundsError` przy wypłacie większej niż saldo; menu łapie błąd i wypisuje komunikat |
+| Wskaźniki i referencje (C++) | sposób wskazania obiektu bez robienia jego kopii | klient trzyma swoje rachunki przez `unique_ptr`; rachunek zna właściciela przez referencję |
+| Konstruktory i destruktory | konstruktor przygotowuje nowy obiekt, a destruktor sprząta przed jego usunięciem | konstruktor `Transaction` sprawdza dane; w C++ destruktor `BankSystem` dostarcza przelewy w drodze |
+
+## 2.5. Przykład: przelew natychmiastowy krok po kroku
+
+1. Klient wybiera w menu przelew natychmiastowy, swój rachunek, odbiorcę i kwotę. `ConsoleApp` tworzy obiekt `InstantTransfer(source, target, amount)`. Konstruktor sprawdza, czy rachunki są różne, a kwota większa od zera.
+2. `ConsoleApp` przekazuje przelew do `BankSystem.execute_transfer(transfer)`.
+3. `execute_transfer` woła `transfer.charge_sender(day)`, a ta metoda woła `source.withdraw(...)` z dodatkową opłatą 5 zł.
+4. `withdraw` pyta obiekt opłaty rachunku o opłatę, dodaje do niej 5 zł i sprawdza saldo. Gdy pieniędzy brakuje, zgłasza `InsufficientFundsError` i niczego nie zmienia. Gdy wystarcza, zmniejsza saldo, zapisuje historię i zwraca opłatę.
+5. `delivery_delay()` przelewu natychmiastowego zwraca 0, więc system od razu woła `transfer.deliver(day)`, a ta metoda wpłaca kwotę odbiorcy.
+6. Menu wypisuje pobraną opłatę.
+
+`execute_transfer` nie sprawdza, jaki to przelew. O opłatę i termin pyta sam obiekt przelewu. To najważniejsze miejsce, w którym projekt korzysta z polimorfizmu.
+
+## 2.6. Najważniejsze decyzje
+
+| Decyzja | Dlaczego |
+|---|---|
+| Kwoty jako klasa `Money`, liczone w groszach | liczby z przecinkiem dają błędy zaokrągleń (0.1 + 0.2 to nie dokładnie 0.3); zasady dotyczące kwot są w jednym miejscu; można pokazać przeciążanie operatorów |
+| `BankAccount` jest klasą abstrakcyjną | nie ma „zwykłego” rachunku; wspólny kod (saldo, historia, wypłata) jest w jednym miejscu |
+| Opłaty jako osobne obiekty (`FeePolicy`) | rodzaj opłaty nie zależy od rodzaju rachunku: rachunek firmowy może mieć opłatę stałą albo procentową; bez tego potrzebna byłaby osobna klasa dla każdego połączenia |
+| Rachunek bez opłat ma obiekt `NoFee` | `withdraw` zawsze pyta obiekt opłaty i nie musi sprawdzać, czy opłata w ogóle jest |
+| Każdy rodzaj przelewu to osobna klasa | nowy rodzaj przelewu to nowa klasa, bez zmian w `BankSystem` |
+| Przebieg przelewu jest zapisany raz, w klasie `Transfer` | podklasy zmieniają tylko szczegóły: nazwę, opłatę i termin dostarczenia |
+| Przelew cykliczny zawiera zwykły przelew | może powtarzać przelew wewnętrzny albo zewnętrzny bez osobnych klas |
+| Dane są sprawdzane w konstruktorach | nie da się utworzyć np. przelewu na zero złotych, więc później nie trzeba tego sprawdzać |
+| Udawany czas (numer dnia) | wyniki są zawsze takie same, więc łatwo testować i pokazywać program |
+| Jawne zamykanie systemu (`close`) | przelewy w drodze są dostarczane w znanym momencie; w Pythonie i Javie nie wiadomo, kiedy obiekt zostanie usunięty z pamięci |
+
+## 2.7. Jak rozbudować system
+
+Zadanie wymaga, żeby system dało się rozszerzać o kolejne rodzaje rachunków i operacji.
+
+**Nowy rodzaj rachunku**, np. rachunek dla dziecka:
+1. nowa klasa dziedzicząca po `BankAccount` z własną nazwą (`type_name`) i, jeśli trzeba, własnym `end_of_month`;
+2. w `Customer` nowa metoda `open_..._account()`;
+3. w menu nowa opcja.
+
+Wpłaty, wypłaty, przelewy i historia działają od razu, bo są zapisane w `BankAccount`.
+
+**Nowy rodzaj przelewu:** nowa klasa dziedzicząca po `Transfer` z własną nazwą i, jeśli trzeba, własną opłatą (`extra_fee`) albo terminem (`delivery_delay`), oraz nowa opcja w menu. `BankSystem` się nie zmienia.
+
+**Nowy rodzaj opłaty:** nowa klasa dziedzicząca po `FeePolicy` z własnym `calculate_fee` i dopisanie jej do listy opłat w menu. Rachunki się nie zmieniają.

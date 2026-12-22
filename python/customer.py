@@ -2,9 +2,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from accounts import BankAccount, PersonalAccount
+from accounts import (
+    BankAccount,
+    BusinessAccount,
+    InvestmentAccount,
+    PersonalAccount,
+    SavingsAccount,
+)
+from fees import FeePolicy
 
 if TYPE_CHECKING:
+    # Bank jest tu tylko do podpowiedzi typów, bo bank.py sam importuje ten plik.
     from bank import Bank
 
 
@@ -18,7 +26,7 @@ class Customer:
         self._bank = bank
         self._accounts: list[BankAccount] = []
         # Każdy nowy klient od razu dostaje rachunek osobisty.
-        self.open_account(PersonalAccount)
+        self.open_personal_account()
 
     @property
     def id(self) -> int:
@@ -34,13 +42,26 @@ class Customer:
 
     @property
     def accounts(self) -> list[BankAccount]:
-        # Kopia listy, żeby nikt z zewnątrz nie zmienił listy rachunków.
+        # Zwracamy kopię listy, żeby nikt z zewnątrz jej nie zmienił.
         return list(self._accounts)
 
-    def open_account(self, account_class: type[BankAccount], *args: object) -> BankAccount:
-        """Tworzy rachunek podanej klasy. Dodatkowe argumenty trafiają do konstruktora,
-        np. open_account(BusinessAccount, FixedFee(Money(200)))."""
-        account = account_class(self._create_account_number(), self, *args)
+    def open_personal_account(self) -> PersonalAccount:
+        account = PersonalAccount(self._create_account_number(), self)
+        self._accounts.append(account)
+        return account
+
+    def open_savings_account(self) -> SavingsAccount:
+        account = SavingsAccount(self._create_account_number(), self)
+        self._accounts.append(account)
+        return account
+
+    def open_business_account(self, fee_policy: FeePolicy) -> BusinessAccount:
+        account = BusinessAccount(self._create_account_number(), self, fee_policy)
+        self._accounts.append(account)
+        return account
+
+    def open_investment_account(self) -> InvestmentAccount:
+        account = InvestmentAccount(self._create_account_number(), self)
         self._accounts.append(account)
         return account
 

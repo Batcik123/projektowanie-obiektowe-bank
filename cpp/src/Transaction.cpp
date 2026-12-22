@@ -13,8 +13,9 @@ std::string label(TransactionType type) {
     return "";
 }
 
-Transaction::Transaction(int day, TransactionType kind, Money amount, std::string description)
-    : day(day), kind(kind), amount(amount), description(std::move(description)) {
+Transaction::Transaction(int day, TransactionType kind, const Money& amount,
+                         const std::string& description)
+    : day(day), kind(kind), amount(amount), description(description) {
     if (day < 1) {
         throw BankError("Dzień musi być liczbą od 1.");
     }
@@ -27,7 +28,8 @@ Transaction::Transaction(const Transaction& other)
     : day(other.day), kind(other.kind), amount(other.amount), description(other.description) {
 }
 
-Transaction::Transaction(Transaction&& other) noexcept
+// std::move: tekst opisu przechodzi do nowego obiektu, a w starym zostaje pusty.
+Transaction::Transaction(Transaction&& other)
     : day(other.day), kind(other.kind), amount(other.amount), description(std::move(other.description)) {
 }
 

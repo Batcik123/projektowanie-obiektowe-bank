@@ -171,7 +171,7 @@ def class_diagram() -> Diagram:
     ], [
         "+ run(): None",
         "- _run_menu(header, options, exit_label)",
-        "- _make_transfer(transfer_class: type[Transfer], get_targets)",
+        "- _send(transfer: Transfer): None",
         "- _choose(items: list[T], describe): T",
     ], fill=OTHER_FILL)
 
@@ -190,7 +190,7 @@ def class_diagram() -> Diagram:
         "+ add_customer(first, last, bank): Customer",
         "+ get_customer(customer_id: int): Customer",
         "+ get_customer(text: str): Customer",
-        "+ get_customer(flag: bool)  {TypeError}",
+        "+ add_instrument(instrument: Instrument): None",
         "+ get_accounts(bank: Bank): list[BankAccount]",
         "+ get_accounts(customer: Customer): list[BankAccount]",
         "+ execute_transfer(transfer: Transfer): Money",
@@ -209,16 +209,16 @@ def class_diagram() -> Diagram:
         "+ __iter__(): Iterator[T]",
     ], stereotype="Generic[T]", fill=OTHER_FILL)
 
-    money = uml_class(d, "Money", 1240, 40, 270, [
-        "- _grosze: int  {>= 0, niezmienne}",
+    money = uml_class(d, "Money", 1240, 40, 300, [
+        "- _grosze: int  {>= 0}",
     ], [
         "+ parse(text: str): Money  {classmethod}",
         "+ is_zero(): bool",
         "+ __add__ / __sub__(other: Money): Money",
         "+ __mul__ / __floordiv__(n: int): Money",
-        "+ __eq__ / __lt__ / __hash__",
+        "+ __eq__ / __lt__ / __le__(other: Money): bool",
         "+ __str__(): str",
-    ], stereotype="value object", fill=DATA_FILL)
+    ], fill=DATA_FILL)
 
     bank_error = uml_class(d, "BankError", 1580, 40, 200, [], [], stereotype="exception", fill=OTHER_FILL)
     funds_error = uml_class(d, "InsufficientFundsError", 1840, 40, 220, [], [], stereotype="exception",
@@ -243,7 +243,10 @@ def class_diagram() -> Diagram:
     ], [
         "+ full_name: str  {property}",
         "+ accounts: list[BankAccount]  {property, kopia}",
-        "+ open_account(account_class, *args): BankAccount",
+        "+ open_personal_account(): PersonalAccount",
+        "+ open_savings_account(): SavingsAccount",
+        "+ open_business_account(fee_policy): BusinessAccount",
+        "+ open_investment_account(): InvestmentAccount",
     ])
 
     account = uml_class(d, "BankAccount", 420, 730, 400, [
@@ -383,12 +386,14 @@ def class_diagram() -> Diagram:
             ((1765, 390),), label="execute_transfer", label_pos=0.6)
 
     d.vertex(
-        "Kolory: żółty = klasa abstrakcyjna (ABC), niebieski = klasa konkretna, "
-        "zielony = dataclass / enum / obiekt wartości, szary = pomocnicze.\n"
-        "Wszystkie kwoty to obiekty Money (powiązania z Money pominięto dla czytelności). "
-        "Nazwy według wersji w Pythonie; klasy i powiązania są takie same w Javie i C++.",
+        "Kolory: żółty = klasa abstrakcyjna (ABC), niebieski = zwykła klasa, "
+        "zielony = proste dane (Money, dataclass, enum), szary = klasy pomocnicze.\n"
+        "Wszystkie kwoty to obiekty Money (linie do Money pominięto, żeby diagram był czytelny). "
+        "Nazwy według wersji w Pythonie; klasy i powiązania są takie same w Javie i C++.\n"
+        "get_customer i get_accounts mają po dwa warianty: w Javie i C++ to metody przeciążone, "
+        "a w Pythonie jedna metoda sprawdza typ argumentu.",
         "text;html=0;whiteSpace=wrap;align=left;fontSize=11;fontStyle=2;",
-        40, 1340, 1100, 40,
+        40, 1335, 1100, 60,
     )
     return d
 

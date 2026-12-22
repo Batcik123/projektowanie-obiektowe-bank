@@ -1,0 +1,2 @@
+# Pliki .bat muszą mieć końce linii CRLF, inaczej cmd.exe źle czyta linie z polskimi znakami.
+*.bat text eol=crlf

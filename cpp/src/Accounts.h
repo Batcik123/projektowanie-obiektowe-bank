@@ -10,19 +10,19 @@
 #include "Money.h"
 #include "Transaction.h"
 
-// Deklaracje zapowiadające: wystarczą, bo tu używamy tylko referencji i wskaźników do tych klas.
-// Pełne #include "Customer.h" dałoby cykl: Customer.h dołącza ten plik.
+// Tu wystarczy, że kompilator wie, że takie klasy istnieją: używamy tylko referencji i wskaźników.
+// (#include "Customer.h" by nie zadziałał, bo Customer.h sam dołącza ten plik.)
 class Customer;
 class Instrument;
 
-// Wspólna część wszystkich rachunków. Klasa abstrakcyjna (ma metodę czysto wirtualną).
+// Wspólna część wszystkich rachunków. Klasa abstrakcyjna (ma metodę z "= 0").
 class BankAccount {
 public:
-    // Wirtualny destruktor: Customer usuwa rachunki przez unique_ptr<BankAccount>.
-    // Bez "virtual" destruktor podklasy (np. portfel InvestmentAccount) by się nie wykonał.
+    // virtual: klient usuwa rachunki przez wskaźnik do BankAccount,
+    // a dzięki virtual usunie się cały obiekt podklasy (np. razem z portfelem InvestmentAccount).
     virtual ~BankAccount() = default;
 
-    // Rachunek to encja z tożsamością: kopia miałaby ten sam numer i własną historię.
+    // Rachunku nie wolno skopiować: powstałyby dwa rachunki z tym samym numerem.
     BankAccount(const BankAccount&) = delete;
     BankAccount& operator=(const BankAccount&) = delete;
 
@@ -35,15 +35,15 @@ public:
 
     Money calculateFee(const Money& amount) const;
 
-    // Argumenty domyślne: jedna metoda, kilka sposobów wywołania.
+    // Argumenty domyślne: tę samą metodę można wywołać z mniejszą liczbą argumentów.
     void deposit(int day, const Money& amount, const std::string& description = "Wpłata");
     Money withdraw(int day, const Money& amount, const std::string& description = "Wypłata",
                    const Money& extraFee = Money(0));
 
-    // Operacje na koniec miesiąca. Domyślnie nic; podklasy mogą to zmienić.
+    // Operacje na koniec miesiąca. Tutaj nic nie robi; podklasy mogą to zmienić.
     virtual void endOfMonth(int day);
 
-    // Szablon funkcji: warunek to dowolna lambda Transaction -> bool.
+    // Szablon funkcji: warunek to dowolna lambda, która dla wpisu zwraca true albo false.
     template <typename Condition>
     std::vector<Transaction> findTransactions(Condition condition) const {
         std::vector<Transaction> result;
@@ -59,39 +59,39 @@ public:
     std::string getContactInfo() const;
     virtual std::string toString() const;
 
-    // Wypisanie wywołuje wirtualne toString(), więc działa polimorficznie dla każdej podklasy.
+    // operator<< woła wirtualne toString(), więc każdy rodzaj rachunku wypisze się po swojemu.
     friend std::ostream& operator<<(std::ostream& out, const BankAccount& account);
 
 protected:
-    // protected: obiekt tworzą tylko podklasy. Rachunek przejmuje strategię opłat na własność.
-    BankAccount(std::string number, Customer& owner, std::unique_ptr<FeePolicy> feePolicy);
+    // protected: ten konstruktor mogą wołać tylko podklasy. Rachunek dostaje własną strategię opłat.
+    BankAccount(const std::string& number, Customer& owner, std::unique_ptr<FeePolicy> feePolicy);
     const FeePolicy& getFeePolicy() const { return *feePolicy; }
 
 private:
     std::string number;
     Customer& owner;                         // referencja: rachunek zawsze ma właściciela
-    std::unique_ptr<FeePolicy> feePolicy;    // kompozycja: rachunek jest właścicielem strategii
+    std::unique_ptr<FeePolicy> feePolicy;    // kompozycja: strategia opłat należy do rachunku
     Money balance;                           // private: zmieniają je tylko deposit i withdraw
     std::vector<Transaction> history;
 };
 
 class PersonalAccount final : public BankAccount {
 public:
-    PersonalAccount(std::string number, Customer& owner);
+    PersonalAccount(const std::string& number, Customer& owner);
     std::string getTypeName() const override { return "Rachunek osobisty"; }
 };
 
 class SavingsAccount final : public BankAccount {
 public:
-    SavingsAccount(std::string number, Customer& owner);
+    SavingsAccount(const std::string& number, Customer& owner);
     std::string getTypeName() const override { return "Rachunek oszczędnościowy"; }
     void endOfMonth(int day) override;
 };
 
-// Opłata (feePolicy) jest wybierana przy otwieraniu rachunku.
+// Opłatę (feePolicy) wybiera się przy otwieraniu rachunku.
 class BusinessAccount final : public BankAccount {
 public:
-    BusinessAccount(std::string number, Customer& owner, std::unique_ptr<FeePolicy> feePolicy);
+    BusinessAccount(const std::string& number, Customer& owner, std::unique_ptr<FeePolicy> feePolicy);
     std::string getTypeName() const override { return "Rachunek firmowy"; }
     std::string toString() const override;
 };
@@ -99,7 +99,7 @@ public:
 // Rachunek z portfelem, czyli liczbą posiadanych sztuk każdego instrumentu.
 class InvestmentAccount final : public BankAccount {
 public:
-    InvestmentAccount(std::string number, Customer& owner);
+    InvestmentAccount(const std::string& number, Customer& owner);
     std::string getTypeName() const override { return "Rachunek inwestycyjny"; }
 
     int getQuantity(const Instrument& instrument) const;
@@ -110,9 +110,9 @@ public:
 
 private:
     struct Holding {
-        const Instrument* instrument;  // wskaźnik bez własności: instrumentem zarządza BankSystem
+        const Instrument* instrument;  // zwykły wskaźnik: instrument należy do BankSystem, nie do rachunku
         int quantity;
     };
-    // Klucz to symbol (unikalny w systemie), więc portfel jest uporządkowany alfabetycznie.
+    // map: symbol -> pozycja w portfelu. Mapa trzyma symbole posortowane alfabetycznie.
     std::map<std::string, Holding> portfolio;
 };

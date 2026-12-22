@@ -2,13 +2,10 @@ package bank;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
 import java.util.List;
 import java.util.Set;
 
@@ -131,24 +128,27 @@ class BankTest {
 
         @Test
         void businessFixedFee() {
-            BusinessAccount account = jan.openAccount((n, o) -> new BusinessAccount(n, o, new FixedFee(zl("2"))));
+            BusinessAccount account = jan.openBusinessAccount(new FixedFee(zl("2")));
             account.deposit(1, zl("100"));
             assertEquals(zl("2"), account.withdraw(1, zl("10")));
             assertEquals(zl("88"), account.getBalance());
-            List<TransactionType> kinds = account.getHistory().stream().map(Transaction::kind).toList();
-            assertEquals(List.of(TransactionType.DEPOSIT, TransactionType.WITHDRAWAL, TransactionType.FEE), kinds);
+            List<Transaction> history = account.getHistory();
+            assertEquals(3, history.size());
+            assertEquals(TransactionType.DEPOSIT, history.get(0).kind());
+            assertEquals(TransactionType.WITHDRAWAL, history.get(1).kind());
+            assertEquals(TransactionType.FEE, history.get(2).kind());
         }
 
         @Test
         void businessPercentFee() {
-            BusinessAccount account = jan.openAccount((n, o) -> new BusinessAccount(n, o, new PercentFee(1)));
+            BusinessAccount account = jan.openBusinessAccount(new PercentFee(1));
             account.deposit(1, zl("1000"));
             assertEquals(zl("2.50"), account.withdraw(1, zl("250")));
         }
 
         @Test
         void feeMustFitInBalance() {
-            BusinessAccount account = jan.openAccount((n, o) -> new BusinessAccount(n, o, new FixedFee(zl("2"))));
+            BusinessAccount account = jan.openBusinessAccount(new FixedFee(zl("2")));
             account.deposit(1, zl("10"));
             assertThrows(InsufficientFundsException.class, () -> account.withdraw(1, zl("9")));
         }
@@ -156,22 +156,25 @@ class BankTest {
         @Test
         void historyFilterWithLambda() {
             janAcc.withdraw(1, zl("10"));
-            List<Money> incomes = janAcc.findTransactions(t -> t.isIncome()).stream()
-                    .map(Transaction::amount).toList();
-            assertEquals(List.of(zl("1000")), incomes);
+            List<Transaction> incomes = janAcc.findTransactions(t -> t.isIncome());
+            assertEquals(1, incomes.size());
+            assertEquals(zl("1000"), incomes.get(0).amount());
         }
 
         @Test
         void historySortedByAmount() {
             janAcc.withdraw(1, zl("10"));
             janAcc.deposit(1, zl("250"));
-            List<Money> amounts = janAcc.getHistoryByAmount().stream().map(Transaction::amount).toList();
-            assertEquals(List.of(zl("1000"), zl("250"), zl("10")), amounts);
+            List<Transaction> sorted = janAcc.getHistoryByAmount();
+            assertEquals(3, sorted.size());
+            assertEquals(zl("1000"), sorted.get(0).amount());
+            assertEquals(zl("250"), sorted.get(1).amount());
+            assertEquals(zl("10"), sorted.get(2).amount());
         }
 
         @Test
         void savingsInterestAtMonthEnd() {
-            SavingsAccount savings = jan.openAccount(SavingsAccount::new);
+            SavingsAccount savings = jan.openSavingsAccount();
             savings.deposit(1, zl("1200"));
             for (int i = 0; i < 28; i++) {  // dzień 2..29
                 system.nextDay();
@@ -227,7 +230,7 @@ class BankTest {
         void closeDeliversMoneyInTransit() {
             system.executeTransfer(new ExternalTransfer(janAcc, piotrAcc, zl("100")));
             try (BankSystem closing = system) {
-                assertSame(system, closing);  // try-with-resources wywoła close()
+                assertSame(system, closing);  // try-with-resources na końcu wywoła close()
             }
             assertEquals(zl("100"), piotrAcc.getBalance());
         }
@@ -284,9 +287,7 @@ class BankTest {
         void getCustomerByIntAndString() {
             assertSame(anna, system.getCustomer(2));
             assertSame(anna, system.getCustomer("0002"));
-            BankException error = assertThrows(BankException.class, () -> system.getCustomer("abc"));
-            // Przyczyna jest zachowana (odpowiednik "raise ... from").
-            assertInstanceOf(NumberFormatException.class, error.getCause());
+            assertThrows(BankException.class, () -> system.getCustomer("abc"));
             assertThrows(BankException.class, () -> system.getCustomer(99));
         }
 
@@ -298,32 +299,13 @@ class BankTest {
     }
 
     @Nested
-    class SessionTest {
-        @Test
-        void logoutEvenAfterError() {
-            ConsoleApp app = new ConsoleApp(system);
-            PrintStream original = System.out;
-            System.setOut(new PrintStream(new ByteArrayOutputStream()));  // bez komunikatu "Wylogowano"
-            try {
-                assertThrows(BankException.class, () -> app.withSession(jan, () -> {
-                    assertSame(jan, app.getLoggedInCustomer());
-                    throw new BankException("błąd w panelu");
-                }));
-            } finally {
-                System.setOut(original);
-            }
-            assertNull(app.getLoggedInCustomer());
-        }
-    }
-
-    @Nested
     class InvestmentTest {
         InvestmentAccount account;
         Instrument abc;
 
         @BeforeEach
         void setUpInvestment() {
-            account = jan.openAccount(InvestmentAccount::new);
+            account = jan.openInvestmentAccount();
             account.deposit(1, zl("1000"));
             abc = new Instrument("ABC", "Akcje ABC", zl("50"));
         }

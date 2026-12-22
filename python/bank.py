@@ -21,4 +21,7 @@ class Bank:
 
     def get_accounts(self) -> list[BankAccount]:
         """Zwraca rachunki wszystkich klientów tego banku."""
-        return [account for customer in self._customers for account in customer.accounts]
+        accounts = []
+        for customer in self._customers:
+            accounts.extend(customer.accounts)
+        return accounts

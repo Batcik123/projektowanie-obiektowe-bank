@@ -1,6 +1,6 @@
 package bank;
 
-/** Rodzaj wpisu w historii. Wyliczenie w Javie może mieć pola, konstruktor i metody. */
+/** Rodzaj wpisu w historii. Enum w Javie może mieć pola, konstruktor i metody. */
 public enum TransactionType {
     DEPOSIT("wpływ"),
     WITHDRAWAL("wydatek"),

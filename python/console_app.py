@@ -1,15 +1,8 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
-from typing import Callable, Iterator, TypeVar
+from typing import Callable, TypeVar
 
-from accounts import (
-    BankAccount,
-    BusinessAccount,
-    InvestmentAccount,
-    PersonalAccount,
-    SavingsAccount,
-)
+from accounts import BankAccount, InvestmentAccount
 from bank_system import BankSystem
 from customer import Customer
 from errors import BankError
@@ -48,6 +41,7 @@ class ConsoleApp:
                 print(f"{number}. {label}")
             print(f"0. {exit_label}")
             choice = self._read_text("Wybór: ")
+            # Każdy błąd BankError kończy tylko jedną operację, a menu działa dalej.
             try:
                 if choice != "0":
                     label, action = self._get_by_number(options, choice)
@@ -72,10 +66,12 @@ class ConsoleApp:
     def _log_in(self) -> None:
         for customer in self._system.get_customers():
             print(customer)
-        # get_customer jest przeciążone: tu wywołujemy wersję dla tekstu (str).
+        # Tu do get_customer trafia tekst (str), w testach także liczba (int).
         customer = self._system.get_customer(self._read_text("Numer klienta (np. 0001): "))
-        with self._logged_in(customer):
-            self._run_customer_panel()
+        self._customer = customer
+        self._run_customer_panel()
+        self._customer = None
+        print(f"Wylogowano: {customer.full_name}")
 
     def _register(self) -> None:
         first_name = self._read_text("Imię: ")
@@ -84,22 +80,10 @@ class ConsoleApp:
         bank = self._choose(self._system.get_banks(), lambda bank: bank.name)
         customer = self._system.add_customer(first_name, last_name, bank)
         print("Konto klienta utworzone. Masz już rachunek osobisty.")
-        with self._logged_in(customer):
-            self._run_customer_panel()
-
-    @contextmanager
-    def _logged_in(self, customer: Customer) -> Iterator[Customer]:
-        """Sesja klienta. Kod przed yield to logowanie, po yield wylogowanie.
-
-        finally gwarantuje wylogowanie także wtedy, gdy panel przerwie wyjątek
-        (np. Ctrl+C), więc dane klienta nie zostaną "zalogowane" po błędzie.
-        """
         self._customer = customer
-        try:
-            yield customer
-        finally:
-            self._customer = None
-            print(f"Wylogowano: {customer.full_name}")
+        self._run_customer_panel()
+        self._customer = None
+        print(f"Wylogowano: {customer.full_name}")
 
     def _move_time(self) -> None:
         days = self._read_number("O ile dni", 365)
@@ -147,11 +131,11 @@ class ConsoleApp:
         print("3. Firmowy")
         choice = self._read_text("Rodzaj rachunku: ")
         if choice == "1":
-            account = self._customer.open_account(PersonalAccount)
+            account = self._customer.open_personal_account()
         elif choice == "2":
-            account = self._customer.open_account(SavingsAccount)
+            account = self._customer.open_savings_account()
         elif choice == "3":
-            account = self._customer.open_account(BusinessAccount, self._choose_fee_policy())
+            account = self._customer.open_business_account(self._choose_fee_policy())
         else:
             raise BankError("Nie ma takiego rodzaju rachunku.")
         print(f"Otwarto: {account}")
@@ -183,6 +167,7 @@ class ConsoleApp:
         if choice == "1":
             self._print_list(account.history)
         elif choice == "2":
+            # Lambda to krótka funkcja bez nazwy: tu warunek dla jednego wpisu historii.
             self._print_list(account.find_transactions(lambda t: t.is_income))
         elif choice == "3":
             self._print_list(account.find_transactions(lambda t: not t.is_income))
@@ -208,27 +193,28 @@ class ConsoleApp:
         print("=== PRZELEWY ===")
 
     def _internal_transfer(self) -> None:
-        self._make_transfer(InternalTransfer, self._system.get_internal_targets)
+        source = self._choose_my_account("Z którego rachunku?")
+        target = self._choose_target(self._system.get_internal_targets(source))
+        amount = self._read_money()
+        self._send(InternalTransfer(source, target, amount))
 
     def _external_transfer(self) -> None:
-        self._make_transfer(ExternalTransfer, self._system.get_external_targets)
+        source = self._choose_my_account("Z którego rachunku?")
+        target = self._choose_target(self._system.get_external_targets(source))
+        amount = self._read_money()
+        self._send(ExternalTransfer(source, target, amount))
 
     def _instant_transfer(self) -> None:
-        self._make_transfer(InstantTransfer, self._system.get_all_targets)
-
-    def _make_transfer(
-        self,
-        transfer_class: type[Transfer],
-        get_targets: Callable[[BankAccount], list[BankAccount]],
-    ) -> None:
-        """Wspólny przebieg każdego przelewu. Klasa przelewu jest przekazana jako argument."""
         source = self._choose_my_account("Z którego rachunku?")
-        target = self._choose_target(get_targets(source))
+        target = self._choose_target(self._system.get_all_targets(source))
         amount = self._read_money()
-        transfer = transfer_class(source, target, amount)
+        self._send(InstantTransfer(source, target, amount))
+
+    def _send(self, transfer: Transfer) -> None:
+        """Wysyła dowolny przelew i wypisuje wynik (polimorfizm: każdy rodzaj działa tak samo)."""
         fee = self._system.execute_transfer(transfer)
-        print(f"Wysłano {amount} do: {target.get_contact_info()}")
-        print(f"Twój rachunek: {source}")
+        print(f"Wysłano {transfer.amount} do: {transfer.target.get_contact_info()}")
+        print(f"Twój rachunek: {transfer.source}")
         self._print_fee(fee)
         if transfer.delivery_delay() > 0:
             print(f"Odbiorca dostanie pieniądze za {transfer.delivery_delay()} dni.")
@@ -270,7 +256,7 @@ class ConsoleApp:
         print()
 
     def _open_investment_account(self) -> None:
-        account = self._customer.open_account(InvestmentAccount)
+        account = self._customer.open_investment_account()
         print(f"Otwarto: {account}")
 
     def _buy_instrument(self) -> None:
@@ -315,9 +301,9 @@ class ConsoleApp:
         text = self._read_text(f"{prompt} (1-{maximum}): ")
         try:
             number = int(text)
-        except ValueError as error:
-            # "from error": nowy wyjątek pamięta pierwotną przyczynę (__cause__).
-            raise BankError(f"Podaj liczbę od 1 do {maximum}.") from error
+        except ValueError:
+            # Zamieniamy błąd Pythona na nasz wyjątek z czytelnym komunikatem.
+            raise BankError(f"Podaj liczbę od 1 do {maximum}.")
         if not 1 <= number <= maximum:
             raise BankError(f"Podaj liczbę od 1 do {maximum}.")
         return number
@@ -329,7 +315,10 @@ class ConsoleApp:
         return items[int(text) - 1]
 
     def _choose(self, items: list[T], describe: Callable[[T], str]) -> T:
-        """Wypisuje ponumerowaną listę i zwraca wybrany element."""
+        """Wypisuje ponumerowaną listę i zwraca wybrany element.
+
+        T (TypeVar) oznacza dowolny typ: z listy rachunków wraca rachunek, z listy banków bank.
+        """
         if not items:
             raise BankError("Lista jest pusta.")
         for number, item in enumerate(items, start=1):

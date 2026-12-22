@@ -1,8 +1,6 @@
 #include "BankSystem.h"
 
-#include <algorithm>
 #include <exception>
-#include <stdexcept>
 
 #include "Errors.h"
 
@@ -40,10 +38,10 @@ Customer& BankSystem::addCustomer(const std::string& firstName, const std::strin
     if (firstName.empty() || lastName.empty()) {
         throw BankError("Imię i nazwisko nie mogą być puste.");
     }
-    if (customers.size() == static_cast<std::size_t>(MAX_CUSTOMERS)) {
+    int id = static_cast<int>(customers.size()) + 1;  // kolejny wolny numer
+    if (id > MAX_CUSTOMERS) {
         throw BankError("Nie można dodać więcej klientów.");
     }
-    int id = static_cast<int>(customers.size()) + 1;
     Customer& customer = customers.add(std::make_unique<Customer>(id, firstName, lastName, bank));
     bank.addCustomer(customer);
     return customer;
@@ -59,24 +57,24 @@ Customer& BankSystem::getCustomer(int id) const {
 
 Customer& BankSystem::getCustomer(const std::string& text) const {
     int id = 0;
+    std::size_t used = 0;  // ile znaków udało się zamienić na liczbę
     try {
-        std::size_t used = 0;
         id = std::stoi(text, &used);
-        if (used != text.size()) {
-            throw std::invalid_argument("znaki po liczbie: " + text);
-        }
-    } catch (const std::logic_error&) {  // invalid_argument i out_of_range
-        // Zamieniamy błąd techniczny na błąd biznesowy, zachowując przyczynę (wyjątek zagnieżdżony).
-        std::throw_with_nested(BankError("Numer klienta musi być liczbą."));
+    } catch (const std::exception&) {  // std::stoi zgłasza wyjątek, gdy tekst nie jest liczbą
+        throw BankError("Numer klienta musi być liczbą.");
     }
-    return getCustomer(id);
+    if (used != text.size()) {  // np. "12ab": po liczbie są jeszcze inne znaki
+        throw BankError("Numer klienta musi być liczbą.");
+    }
+    return getCustomer(id);  // dalej działa wersja dla int
 }
 
 BankSystem::AccountList BankSystem::getAllAccounts() const {
     AccountList result;
     for (const Bank* bank : banks.getAll()) {
-        AccountList accounts = getAccounts(*bank);
-        result.insert(result.end(), accounts.begin(), accounts.end());
+        for (BankAccount* account : getAccounts(*bank)) {
+            result.push_back(account);
+        }
     }
     return result;
 }
@@ -86,45 +84,45 @@ BankSystem::AccountList BankSystem::getAllAccounts() const {
 Instrument& BankSystem::addInstrument(const std::string& symbol, const std::string& name,
                                       const Money& price) {
     ensureOpen();
-    // set::insert zwraca parę: iterator i informację, czy element został dodany.
-    if (!instrumentSymbols.insert(symbol).second) {
+    if (instrumentSymbols.count(symbol) > 0) {
         throw BankError("Instrument " + symbol + " już istnieje.");
     }
-    try {
-        return instruments.add(std::make_unique<Instrument>(symbol, name, price));
-    } catch (...) {
-        instrumentSymbols.erase(symbol);  // np. zła cena: symbol nie może zostać zajęty
-        throw;
-    }
+    // Gdy cena jest zła, konstruktor Instrument zgłosi wyjątek i symbol nie zostanie zapisany.
+    Instrument& instrument = instruments.add(std::make_unique<Instrument>(symbol, name, price));
+    instrumentSymbols.insert(symbol);
+    return instrument;
 }
 
 // --- Listy odbiorców ---
 
 BankSystem::AccountList BankSystem::getInternalTargets(const BankAccount& source) const {
-    AccountList result = getAccounts(source.getOwner().getBank());
-    // Idiom erase-remove: remove_if przesuwa pasujące na koniec, erase je usuwa.
-    result.erase(std::remove_if(result.begin(), result.end(),
-                                [&source](const BankAccount* a) { return a == &source; }),
-                 result.end());
+    AccountList result;
+    for (BankAccount* account : getAccounts(source.getOwner().getBank())) {
+        if (account != &source) {
+            result.push_back(account);
+        }
+    }
     return result;
 }
 
 BankSystem::AccountList BankSystem::getExternalTargets(const BankAccount& source) const {
     const Bank* sourceBank = &source.getOwner().getBank();
-    AccountList result = getAllAccounts();
-    result.erase(std::remove_if(result.begin(), result.end(),
-                                [sourceBank](const BankAccount* a) {
-                                    return &a->getOwner().getBank() == sourceBank;
-                                }),
-                 result.end());
+    AccountList result;
+    for (BankAccount* account : getAllAccounts()) {
+        if (&account->getOwner().getBank() != sourceBank) {
+            result.push_back(account);
+        }
+    }
     return result;
 }
 
 BankSystem::AccountList BankSystem::getAllTargets(const BankAccount& source) const {
-    AccountList result = getAllAccounts();
-    result.erase(std::remove_if(result.begin(), result.end(),
-                                [&source](const BankAccount* a) { return a == &source; }),
-                 result.end());
+    AccountList result;
+    for (BankAccount* account : getAllAccounts()) {
+        if (account != &source) {
+            result.push_back(account);
+        }
+    }
     return result;
 }
 
@@ -137,7 +135,8 @@ Money BankSystem::executeTransfer(const std::shared_ptr<Transfer>& transfer) {
     if (delay == 0) {
         transfer->deliver(day);
     } else {
-        pending.push_back(PendingDelivery{transfer, day + delay});  // kopia shared_ptr: wspólna własność
+        // Kopia shared_ptr: kolejka też korzysta z tego przelewu.
+        pending.push_back(PendingDelivery{transfer, day + delay});
     }
     return fee;
 }
@@ -163,7 +162,7 @@ std::vector<CyclicTransfer*> BankSystem::getCyclicTransfers(const Customer& cust
 
 std::string BankSystem::runCyclicTransfer(CyclicTransfer& cyclic) {
     // Najpierw nowy termin, żeby po nieudanym przelewie czekać do następnego.
-    cyclic.scheduleNext();  // metoda prywatna: dostęp dzięki "friend class BankSystem"
+    cyclic.scheduleNext();  // metoda prywatna: wolno ją wołać dzięki "friend class BankSystem"
     std::string prefix = "Dzień " + std::to_string(day) + ": przelew cykliczny "
                          + cyclic.transfer->toString();
     try {
@@ -188,20 +187,20 @@ std::vector<std::string> BankSystem::nextDay() {
     }
     if (day % DAYS_IN_MONTH == 0) {
         for (BankAccount* account : getAllAccounts()) {
-            account->endOfMonth(day);  // wywołanie wirtualne: każdy rachunek robi swoje
+            account->endOfMonth(day);  // virtual: każdy rodzaj rachunku robi to po swojemu
         }
     }
     return messages;
 }
 
 void BankSystem::deliverPending() {
-    std::vector<PendingDelivery> waiting;
+    std::vector<PendingDelivery> waiting;  // przelewy, na które jest jeszcze za wcześnie
     for (PendingDelivery& delivery : pending) {
         if (delivery.day <= day) {
             delivery.transfer->deliver(day);
         } else {
-            waiting.push_back(std::move(delivery));
+            waiting.push_back(delivery);
         }
     }
-    pending = std::move(waiting);  // przypisanie przenoszące: bez kopiowania elementów
+    pending = waiting;
 }

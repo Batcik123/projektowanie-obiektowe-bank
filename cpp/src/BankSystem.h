@@ -13,7 +13,7 @@
 #include "Repository.h"
 #include "Transfers.h"
 
-// Łączy wszystkie banki: nadaje numery klientów, wykonuje przelewy i liczy czas.
+// Łączy wszystkie banki: nadaje numery klientom, wykonuje przelewy i liczy dni.
 class BankSystem {
 public:
     using AccountList = Customer::AccountList;
@@ -22,9 +22,9 @@ public:
     static const int DAYS_IN_MONTH = 30;
 
     BankSystem() = default;
-    // RAII: destruktor wywołuje się sam przy wyjściu z zakresu, także po wyjątku.
-    ~BankSystem();
+    ~BankSystem();  // destruktor: przy usuwaniu systemu sam wywołuje close()
 
+    // Systemu nie wolno skopiować.
     BankSystem(const BankSystem&) = delete;
     BankSystem& operator=(const BankSystem&) = delete;
 
@@ -38,12 +38,9 @@ public:
     Customer& addCustomer(const std::string& firstName, const std::string& lastName, Bank& bank);
     std::vector<Customer*> getCustomers() const { return customers.getAll(); }
 
-    // Przeciążanie metod: kompilator wybiera wersję według typu argumentu.
+    // Przeciążanie metod: ta sama nazwa, a kompilator wybiera wersję po typie argumentu.
     Customer& getCustomer(int id) const;
     Customer& getCustomer(const std::string& text) const;  // numer wpisany przez użytkownika, np. "0001"
-    Customer& getCustomer(const char* text) const { return getCustomer(std::string(text)); }
-    // bool zamieniłby się niejawnie na int i zwrócił klienta nr 1. "= delete" zamienia to w błąd kompilacji.
-    Customer& getCustomer(bool) const = delete;
 
     AccountList getAccounts(const Bank& bank) const { return bank.getAccounts(); }
     AccountList getAccounts(const Customer& customer) const { return customer.getAccounts(); }
@@ -59,7 +56,7 @@ public:
     AccountList getAllTargets(const BankAccount& source) const;       // wszystkie, bez nadawcy
 
     // --- Przelewy ---
-    // Wykonuje dowolny przelew i zwraca opłatę. Opłatę i opóźnienie podaje sam obiekt (polimorfizm).
+    // Wykonuje dowolny przelew i zwraca opłatę. Opłatę i opóźnienie podaje sam przelew (polimorfizm).
     Money executeTransfer(const std::shared_ptr<Transfer>& transfer);
 
     CyclicTransfer& addCyclicTransfer(BankAccount& source, BankAccount& target, const Money& amount,
@@ -76,13 +73,13 @@ private:
     std::string runCyclicTransfer(CyclicTransfer& cyclic);
     void deliverPending();
 
-    // Kolejność pól ma znaczenie: pola są niszczone od ostatniego do pierwszego,
-    // więc przelewy znikają przed rachunkami, do których mają referencje.
+    // Kolejność pól ma znaczenie: przy usuwaniu systemu pola znikają od ostatniego,
+    // więc przelewy znikają przed rachunkami, na które wskazują.
     Repository<Bank> banks;
     Repository<Customer> customers;
     Repository<Instrument> instruments;
-    std::set<std::string> instrumentSymbols;  // zbiór: symbol może wystąpić tylko raz
-    std::vector<PendingDelivery> pending;
+    std::set<std::string> instrumentSymbols;  // zbiór: każdy symbol może wystąpić tylko raz
+    std::vector<PendingDelivery> pending;      // przelewy w drodze
     Repository<CyclicTransfer> cyclicTransfers;
     int day = 1;
     bool closed = false;

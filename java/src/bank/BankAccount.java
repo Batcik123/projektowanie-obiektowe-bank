@@ -1,5 +1,6 @@
 package bank;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
@@ -44,7 +45,7 @@ public abstract class BankAccount {
     /** Nazwa rodzaju rachunku. Każda podklasa musi ją podać. */
     public abstract String getTypeName();
 
-    /** Opłata rachunku za wypłatę lub przelew. Liczy ją strategia. */
+    /** Opłata rachunku za wypłatę lub przelew. Liczy ją strategia opłat. */
     public Money calculateFee(Money amount) {
         return feePolicy.calculateFee(amount);
     }
@@ -73,7 +74,7 @@ public abstract class BankAccount {
 
     /**
      * Pobiera kwotę, opłatę rachunku i dodatkową opłatę. Zwraca łączną opłatę.
-     * Najpierw sprawdzenie, potem zmiana: po wyjątku saldo jest nietknięte.
+     * Najpierw sprawdzamy, czy starczy pieniędzy, dopiero potem zmieniamy saldo.
      */
     public Money withdraw(int day, Money amount, String description, Money extraFee) {
         if (amount.isZero()) {
@@ -102,11 +103,12 @@ public abstract class BankAccount {
         return history.find(condition);
     }
 
-    /** Historia od największej kwoty. Comparator zbudowany z Comparable klasy Money. */
+    /** Historia od największej kwoty. Comparator zapisany jako lambda porównuje kwoty metodą compareTo z Money. */
     public List<Transaction> getHistoryByAmount() {
-        return history.getAll().stream()
-                .sorted(Comparator.comparing(Transaction::amount).reversed())
-                .toList();
+        List<Transaction> sorted = new ArrayList<>(history.getAll());
+        Comparator<Transaction> fromLargest = (a, b) -> b.amount().compareTo(a.amount());
+        sorted.sort(fromLargest);
+        return sorted;
     }
 
     /** Dane dla osoby, która robi przelew. Bez salda, bo to cudzy rachunek. */

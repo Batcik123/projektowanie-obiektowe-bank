@@ -1,6 +1,9 @@
 # Poprzednia wersja projektu (tylko lokalnie)
 stara_wersja/
 
+# Treść zadania (tylko lokalnie)
+Zadanie 1.docx
+
 # Python
 __pycache__/
 *.pyc

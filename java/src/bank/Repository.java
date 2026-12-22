@@ -5,7 +5,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** Przechowuje obiekty jednego, dowolnego typu T, np. Repository&lt;Customer&gt;. */
+/** Klasa generyczna: przechowuje obiekty jednego typu T, np. Repository<Customer> trzyma klientów. */
 public class Repository<T> implements Iterable<T> {
     private final List<T> items = new ArrayList<>();
 
@@ -22,16 +22,22 @@ public class Repository<T> implements Iterable<T> {
         return List.copyOf(items);
     }
 
-    /** Zwraca obiekty, które spełniają warunek (lambdę). */
-    public List<T> find(Predicate<? super T> condition) {
-        return items.stream().filter(condition).toList();
+    /** Zwraca obiekty, które spełniają warunek podany jako lambda. */
+    public List<T> find(Predicate<T> condition) {
+        List<T> found = new ArrayList<>();
+        for (T item : items) {
+            if (condition.test(item)) {
+                found.add(item);
+            }
+        }
+        return found;
     }
 
     public int size() {
         return items.size();
     }
 
-    /** Pozwala pisać "for (T item : repository)". Iterujemy po kopii. */
+    /** Dzięki tej metodzie można pisać "for (T item : repository)". Pętla idzie po kopii listy. */
     @Override
     public Iterator<T> iterator() {
         return getAll().iterator();

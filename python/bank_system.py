@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from functools import singledispatchmethod
 from types import TracebackType
 
 from accounts import BankAccount
@@ -29,14 +28,14 @@ class BankSystem:
         self._banks = Repository[Bank]()
         self._customers = Repository[Customer]()
         self._instruments = Repository[Instrument]()
-        self._instrument_symbols: set[str] = set()  # zbiór: symbol może wystąpić tylko raz
+        self._instrument_symbols: set[str] = set()  # zbiór: każdy symbol tylko raz
         self._pending: list[PendingDelivery] = []
         self._cyclic_transfers = Repository[CyclicTransfer]()
         self._day = 1
         self._closed = False
 
     # --- Cykl życia ---
-    # __enter__ i __exit__ pozwalają używać systemu w bloku "with".
+    # Dzięki __enter__ i __exit__ system można używać w bloku "with".
 
     def __enter__(self) -> BankSystem:
         return self
@@ -47,13 +46,12 @@ class BankSystem:
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> bool:
-        """Wywoływane zawsze na końcu bloku "with", także po błędzie."""
+        # Wywoływane zawsze na końcu bloku "with", także po błędzie.
         self.close()
-        return False  # nie połykamy wyjątku, który przerwał blok
+        return False  # błąd (jeśli był) idzie dalej
 
     def close(self) -> None:
-        """Zamknięcie systemu: dostarcza przelewy, które są jeszcze w drodze,
-        żeby żadne pobrane pieniądze nie zniknęły. Drugie wywołanie nic nie robi."""
+        """Dostarcza przelewy, które są jeszcze w drodze. Drugie wywołanie nic nie robi."""
         if self._closed:
             return
         for delivery in self._pending:
@@ -62,12 +60,11 @@ class BankSystem:
         self._closed = True
 
     def __del__(self) -> None:
-        # Zabezpieczenie, gdy ktoś nie użył "with" ani close().
-        # Nie polegamy na tym: Python nie gwarantuje, kiedy (i czy) __del__ się wykona.
+        # Zabezpieczenie, gdyby ktoś nie użył "with" ani close().
+        # Python nie obiecuje, kiedy __del__ się wykona, więc to tylko zapas.
         self.close()
 
     def _ensure_open(self) -> None:
-        """Po close() system nie przyjmuje już operacji, które zmieniają jego stan."""
         if self._closed:
             raise BankError("System bankowy jest zamknięty.")
 
@@ -101,48 +98,35 @@ class BankSystem:
         return self._customers.get_all()
 
     # Przeciążanie metod: Python nie ma kilku metod o tej samej nazwie,
-    # więc wybór wersji według typu argumentu robi @singledispatchmethod.
+    # więc jedna metoda sprawdza typ argumentu (isinstance).
 
-    @singledispatchmethod
-    def get_customer(self, key: object) -> Customer:
-        raise TypeError(f"Nie można szukać klienta po {type(key).__name__}.")
-
-    @get_customer.register(bool)
-    def _(self, flag: bool) -> Customer:
-        # bool to podklasa int, więc bez tej wersji get_customer(True) zwróciłby klienta nr 1.
-        raise TypeError("Numer klienta nie może być wartością logiczną.")
-
-    @get_customer.register(int)
-    def _(self, customer_id: int) -> Customer:
-        found = self._customers.find(lambda customer: customer.id == customer_id)
+    def get_customer(self, key: int | str) -> Customer:
+        """Szuka klienta po numerze: liczbie (2) albo tekście wpisanym przez użytkownika ("0002")."""
+        if isinstance(key, str):
+            try:
+                key = int(key)
+            except ValueError:
+                # Zamieniamy błąd Pythona na nasz wyjątek z czytelnym komunikatem.
+                raise BankError("Numer klienta musi być liczbą.")
+        found = self._customers.find(lambda customer: customer.id == key)
         if not found:
             raise BankError("Nie ma takiego klienta.")
         return found[0]
 
-    @get_customer.register(str)
-    def _(self, text: str) -> Customer:
-        """Numer wpisany przez użytkownika, np. "0001"."""
-        try:
-            customer_id = int(text)
-        except ValueError as error:
-            # Zamieniamy błąd techniczny na błąd biznesowy, zachowując przyczynę.
-            raise BankError("Numer klienta musi być liczbą.") from error
-        return self.get_customer(customer_id)
-
-    @singledispatchmethod
-    def get_accounts(self, owner: object) -> list[BankAccount]:
-        raise TypeError(f"Nie można pobrać rachunków dla {type(owner).__name__}.")
-
-    @get_accounts.register(Bank)
-    def _(self, bank: Bank) -> list[BankAccount]:
-        return bank.get_accounts()
-
-    @get_accounts.register(Customer)
-    def _(self, customer: Customer) -> list[BankAccount]:
-        return customer.accounts
+    def get_accounts(self, owner: Bank | Customer) -> list[BankAccount]:
+        """Rachunki banku albo klienta."""
+        if isinstance(owner, Bank):
+            return owner.get_accounts()
+        elif isinstance(owner, Customer):
+            return owner.accounts
+        else:
+            raise TypeError("Rachunki można pobrać tylko dla banku albo klienta.")
 
     def get_all_accounts(self) -> list[BankAccount]:
-        return [account for bank in self._banks for account in self.get_accounts(bank)]
+        accounts = []
+        for bank in self._banks:
+            accounts.extend(self.get_accounts(bank))
+        return accounts
 
     # --- Instrumenty finansowe ---
 
@@ -175,7 +159,7 @@ class BankSystem:
     def execute_transfer(self, transfer: Transfer) -> Money:
         """Wykonuje dowolny przelew i zwraca pobraną opłatę.
 
-        Nie sprawdza rodzaju przelewu: opłatę i opóźnienie podaje sam obiekt (polimorfizm).
+        Polimorfizm: nie sprawdzamy rodzaju przelewu, opłatę i opóźnienie podaje sam obiekt.
         """
         self._ensure_open()
         fee = transfer.charge_sender(self._day)
@@ -191,7 +175,7 @@ class BankSystem:
     def add_cyclic_transfer(
         self, source: BankAccount, target: BankAccount, amount: Money, interval_days: int
     ) -> CyclicTransfer:
-        """Zwykły przelew powtarzany co interval_days dni, pierwszy raz za interval_days dni.
+        """Przelew powtarzany co interval_days dni (pierwszy raz za interval_days dni).
 
         W tym samym banku jest to przelew wewnętrzny, do innego banku zewnętrzny.
         """
@@ -205,7 +189,7 @@ class BankSystem:
         return cyclic
 
     def get_cyclic_transfers(self, customer: Customer) -> list[CyclicTransfer]:
-        """Zwraca przelewy cykliczne wysyłane z rachunków tego klienta."""
+        """Przelewy cykliczne wysyłane z rachunków tego klienta."""
         return self._cyclic_transfers.find(lambda c: c.transfer.source.owner is customer)
 
     def cancel_cyclic_transfer(self, cyclic: CyclicTransfer) -> None:
@@ -218,11 +202,10 @@ class BankSystem:
         prefix = f"Dzień {self._day}: przelew cykliczny {cyclic.transfer}"
         try:
             self.execute_transfer(cyclic.transfer)
-        except BankError as error:
-            return f"{prefix} - pominięto: {error}"
-        else:
-            # else: tylko gdy w bloku try nie było wyjątku.
             return f"{prefix} - wykonano."
+        except BankError as error:
+            # Błąd (np. brak środków) nie zatrzymuje programu, przelew jest tylko pomijany.
+            return f"{prefix} - pominięto: {error}"
 
     # --- Czas ---
 

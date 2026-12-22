@@ -1,11 +1,9 @@
 #include "Instrument.h"
 
-#include <utility>
-
 #include "Errors.h"
 
-Instrument::Instrument(std::string symbol, std::string name, const Money& price)
-    : symbol(std::move(symbol)), name(std::move(name)) {
+Instrument::Instrument(const std::string& symbol, const std::string& name, const Money& price)
+    : symbol(symbol), name(name) {
     setPrice(price);  // przez setter, więc cena jest sprawdzana także tutaj
 }
 

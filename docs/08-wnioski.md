@@ -1,33 +1,32 @@
 # 8. Wnioski
 
-## 8.1. Projekt obiektowy nie zależy od języka
+## 8.1. Projekt nie zależy od języka
 
-Architekturę zaprojektowano raz, w Pythonie, a potem przeniesiono do Javy i C++ bez zmian w klasach i odpowiedzialnościach. We wszystkich trzech wersjach działały te same decyzje: warstwy z zależnościami tylko w dół, `Money` jako obiekt wartości, strategia opłat (`FeePolicy` z `NoFee`), hierarchia przelewów (Template Method i Command), przelew cykliczny jako kompozycja i generyczne repozytorium. Wzorce projektowe i podział odpowiedzialności to cecha projektu, a nie języka.
+Klasy zaprojektowano raz, w Pythonie, a potem przeniesiono do Javy i C++ bez zmian w ich podziale i zadaniach. We wszystkich trzech wersjach działają te same pomysły: kwota jako klasa `Money`, opłaty jako osobne obiekty (`FeePolicy`), rodzaje przelewów jako podklasy `Transfer`, przelew cykliczny, który zawiera zwykły przelew, i jedno repozytorium `Repository<T>` dla różnych typów. Dobry podział na klasy to cecha projektu, a nie języka.
 
-Język zmieniał tylko **zapis** tych decyzji. Przykład: „przebieg przelewu jest stały, a podklasy zmieniają szczegóły” to w Pythonie umowa, w Javie metody `final`, a w C++ metody bez `virtual`.
+Język zmienia tylko to, jak się te pomysły zapisuje. Przykład: zasada „przebieg przelewu się nie zmienia” w Pythonie jest tylko umową, w Javie zapisuje ją słowo `final`, a w C++ brak słowa `virtual`.
 
 ## 8.2. Gdzie języki różnią się najbardziej
 
-1. **Moment wykrycia błędu.** Python sprawdza typy, abstrakcyjność i poprawność argumentów w czasie działania, więc część reguł trzeba zaprogramować i przetestować (kontrola typu w `Money`, osobna wersja `get_customer` dla `bool`). Java i C++ wykrywają te błędy przy kompilacji. C++ pozwala dodatkowo zabronić wybranych operacji (`= delete`, `explicit`), a w testach sprawdzić to przez `static_assert`.
-2. **Zarządzanie pamięcią i cyklem życia obiektów.** W Pythonie i Javie nie trzeba myśleć o tym, kto usuwa obiekt, ale nie wiadomo też, kiedy to nastąpi, więc sprzątanie wymaga jawnej konstrukcji (`with`, `try-with-resources`). W C++ trzeba zaprojektować własność każdego obiektu, ale destruktor działa w znanym momencie (RAII). Ta różnica dotyczy także diagramu klas: kompozycja i agregacja, które w Pythonie i Javie są tylko opisem, w C++ wynikają wprost z typu pola (`unique_ptr` kontra wskaźnik bez własności).
-3. **Przeciążanie.** Java i C++ wybierają wersję metody przy kompilacji, Python nie ma przeciążania i zastępuje je `@singledispatchmethod` oraz argumentami domyślnymi. Operatory można przeciążać w Pythonie i C++, w Javie nie.
-4. **Generyki i szablony.** Ta sama klasa `Repository<T>` jest w Pythonie podpowiedzią dla narzędzi, w Javie typem sprawdzanym przy kompilacji, a w C++ przepisem, z którego powstaje osobny kod dla każdego typu.
-5. **Prywatność.** Python ma tylko umowę (`_`) i zmianę nazwy (`__`); Java i C++ mają modyfikatory sprawdzane przez kompilator. C++ ma dodatkowo `friend`, który pozwala dać dostęp jednej wybranej klasie (`BankSystem` do `CyclicTransfer`).
+1. **Kiedy wychodzi błąd.** Python sprawdza typy i klasy abstrakcyjne dopiero podczas działania programu, więc część zasad trzeba zaprogramować samemu i sprawdzić testami (np. czy kwota jest liczbą całkowitą). Java i C++ wykrywają takie błędy przy kompilacji: błędny program w ogóle się nie uruchomi.
+2. **Pamięć.** W Pythonie i Javie pamięć zwalnia się sama, ale nie wiadomo kiedy. Dlatego zamknięcie systemu wymaga osobnej konstrukcji: `with` albo `try-with-resources`. W C++ trzeba samemu zdecydować, kto usuwa każdy obiekt (`unique_ptr`, `shared_ptr`, zwykły wskaźnik). W zamian destruktor działa w znanym momencie. Tę różnicę widać też na diagramie klas. Kompozycja i agregacja, które w Pythonie i Javie są tylko opisem, w C++ wynikają z typu pola: `unique_ptr` (obiekt należy do nas) albo zwykły wskaźnik (tylko go znamy).
+3. **Przeciążanie.** Java i C++ pozwalają napisać kilka metod o tej samej nazwie. Python nie, więc jedna metoda sprawdza typ argumentu. Operatory (`+`, `<`) można przeciążać w Pythonie i C++, a w Javie nie, więc tam są metody `plus` i `isLessThan`.
+4. **Generyki i szablony.** Ta sama klasa `Repository<T>` jest w Pythonie tylko podpowiedzią dla programisty, w Javie typem sprawdzanym przez kompilator, a w C++ przepisem, z którego kompilator robi osobną klasę dla każdego typu.
+5. **Prywatność.** W Pythonie to umowa (podkreślenia), a w Javie i C++ zakaz sprawdzany przez kompilator. C++ ma dodatkowo `friend`, czyli dostęp do części prywatnej dla jednej wybranej klasy.
 
-## 8.3. Co z tych różnic wynika dla projektowania
+## 8.3. Co z tego wynika
 
-- **Python** daje najkrótszy kod i najszybszą zmianę projektu, ale poprawność zależy od dyscypliny i testów. Dobrze nadawał się do dopracowania architektury przed przeniesieniem jej do pozostałych języków.
-- **Java** wymusza jawne typy i jedną klasę na plik, co wydłuża kod, ale ułatwia orientację w większym projekcie. Brak przeciążania operatorów i argumentów domyślnych jest widoczny w klasie `Money` i w metodach `deposit` / `withdraw`.
-- **C++** wymaga najwięcej decyzji: o własności, kopiowaniu, wirtualności i stałości (`const`). W zamian daje przewidywalne sprzątanie i najwięcej kontroli kompilatora. Nowym rodzajem błędu są nieważne referencje: obiekt usunięty z repozytorium przestaje istnieć, więc np. opis anulowanego przelewu cyklicznego trzeba zapamiętać przed jego usunięciem.
-- Zamykanie zasobów pokazuje różnicę najlepiej: ta sama metoda `close()` jest w Pythonie wywoływana przez `with`, w Javie przez `try-with-resources`, a w C++ przez destruktor obiektu na stosie, bez żadnej dodatkowej konstrukcji w miejscu użycia.
+- **Python** daje najkrótszy kod i najszybciej się w nim pisze, ale poprawność bardziej zależy od testów. Dobrze się nadawał do zaprojektowania programu przed przeniesieniem go do pozostałych języków.
+- **Java** wymaga więcej pisania (jedna klasa w pliku, metody do odczytu pól, kilka wersji metody zamiast argumentów domyślnych). W zamian kompilator pilnuje typów, a w większym programie łatwo się odnaleźć.
+- **C++** wymaga najwięcej decyzji: kto usuwa obiekt, czy obiekt można kopiować, które metody są `virtual`. W zamian sprzątanie działa w znanym momencie, a kompilator sprawdza najwięcej. Nowy rodzaj błędu to użycie obiektu, który został już usunięty. Dlatego np. opis anulowanego przelewu cyklicznego trzeba zapamiętać przed jego usunięciem.
+- Zamykanie systemu pokazuje różnice najlepiej. Ta sama metoda `close()` jest w Pythonie wywoływana przez `with`, w Javie przez `try-with-resources`, a w C++ przez destruktor zmiennej lokalnej, bez żadnego dodatkowego zapisu.
 
-## 8.4. Jeden projekt i wspólne testy
+## 8.4. Wspólne testy
 
-Testy w trzech językach sprawdzają te same scenariusze z tymi samymi kwotami (rozdział 7). Dzięki temu przeniesienie programu do kolejnego języka miało jasne kryterium ukończenia: wszystkie scenariusze dają te same wyniki. Różnice między zestawami testów same są wnioskiem z porównania: testy reguł, które w Pythonie trzeba sprawdzać w czasie działania, w Javie znikają, a w C++ zamieniają się w sprawdzenia przy kompilacji.
+Testy w trzech językach sprawdzają te same sytuacje z tymi samymi kwotami (rozdział 7). Dzięki temu przy przepisywaniu programu do kolejnego języka było jasne, kiedy praca jest skończona: gdy wszystkie sytuacje dają te same wyniki.
 
 ## 8.5. Ograniczenia
 
-- Program jest symulacją: dane są tylko w pamięci, czas jest numerem dnia, a wszystkie banki działają w jednym programie.
-- Zakończenie wejścia (Ctrl+C, koniec danych) kończy wersje w Pythonie i Javie komunikatem błędu interpretera; wersja w C++ obsługuje koniec danych i kończy się normalnie.
-- Diagram klas używa nazw z wersji w Pythonie; klasy i powiązania są takie same we wszystkich wersjach.
-- `Money` w C++ nie sprawdza przepełnienia liczby (Java robi to przez `Math.addExact`, a w Pythonie liczby całkowite nie mają limitu); zakres `long long` jest jednak daleko poza kwotami, które można wpisać.
+- Program jest symulacją: dane są tylko w pamięci, czas to numer dnia, a wszystkie banki działają w jednym programie.
+- Logowanie polega na wybraniu klienta z listy, bez haseł.
+- Diagram klas używa nazw z wersji w Pythonie. Klasy i powiązania są takie same we wszystkich wersjach.

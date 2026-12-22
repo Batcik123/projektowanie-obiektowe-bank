@@ -1,7 +1,6 @@
 #include "Money.h"
 
 #include <iomanip>
-#include <ostream>
 #include <regex>
 #include <sstream>
 
@@ -14,13 +13,14 @@ Money::Money(Grosze grosze) : grosze(grosze) {
 }
 
 Money Money::parse(const std::string& text) {
-    // Bez double: złote i grosze są czytane osobno jako liczby całkowite.
+    // Bez double (liczby z przecinkiem bywają niedokładne): złote i grosze czytamy osobno.
     std::string normalized = text;
     for (char& c : normalized) {
         if (c == ',') {
             c = '.';
         }
     }
+    // Od 1 do 7 cyfr złotych, potem opcjonalnie kropka i 1-2 cyfry groszy.
     static const std::regex format("[0-9]{1,7}(\\.[0-9]{1,2})?");
     if (!std::regex_match(normalized, format)) {
         throw BankError("Niepoprawna kwota.");
@@ -29,7 +29,7 @@ Money Money::parse(const std::string& text) {
     Grosze zlote = std::stoll(normalized.substr(0, dot));
     Grosze grosze = 0;
     if (dot != std::string::npos) {
-        std::string fraction = normalized.substr(dot + 1) + "0";
+        std::string fraction = normalized.substr(dot + 1) + "0";  // "5" -> "50" groszy
         grosze = std::stoll(fraction.substr(0, 2));
     }
     return Money(zlote * 100 + grosze);
@@ -52,7 +52,7 @@ Money Money::operator/(long long number) const {
 }
 
 std::ostream& operator<<(std::ostream& out, const Money& money) {
-    // Dostęp do money.grosze (pole prywatne) dzięki deklaracji friend.
+    // money.grosze to pole prywatne: wolno je czytać dzięki friend.
     return out << money.grosze / 100 << '.' << std::setw(2) << std::setfill('0')
                << money.grosze % 100 << std::setfill(' ') << " zł";
 }

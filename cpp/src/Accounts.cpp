@@ -1,7 +1,6 @@
 #include "Accounts.h"
 
 #include <algorithm>
-#include <sstream>
 #include <utility>
 
 #include "Bank.h"
@@ -9,15 +8,15 @@
 #include "Errors.h"
 #include "Instrument.h"
 
-namespace {
 const int YEARLY_INTEREST_PERCENT = 5;
 const int MONTHS_IN_YEAR = 12;
-}  // namespace
 
 // --- BankAccount ---
 
-BankAccount::BankAccount(std::string number, Customer& owner, std::unique_ptr<FeePolicy> feePolicy)
-    : number(std::move(number)), owner(owner), feePolicy(std::move(feePolicy)) {
+// std::move: strategia opłat przechodzi na własność rachunku.
+BankAccount::BankAccount(const std::string& number, Customer& owner,
+                         std::unique_ptr<FeePolicy> feePolicy)
+    : number(number), owner(owner), feePolicy(std::move(feePolicy)) {
 }
 
 Money BankAccount::calculateFee(const Money& amount) const {
@@ -29,12 +28,12 @@ void BankAccount::deposit(int day, const Money& amount, const std::string& descr
         throw BankError("Kwota musi być większa od zera.");
     }
     balance = balance + amount;
-    history.emplace_back(day, TransactionType::Deposit, amount, description);
+    history.push_back(Transaction(day, TransactionType::Deposit, amount, description));
 }
 
 Money BankAccount::withdraw(int day, const Money& amount, const std::string& description,
                             const Money& extraFee) {
-    // Najpierw sprawdzenie, potem zmiana: po wyjątku saldo jest nietknięte.
+    // Najpierw sprawdzamy, potem zmieniamy saldo: po błędzie saldo zostaje bez zmian.
     if (amount.isZero()) {
         throw BankError("Kwota musi być większa od zera.");
     }
@@ -45,9 +44,9 @@ Money BankAccount::withdraw(int day, const Money& amount, const std::string& des
                                      + balance.toString() + ".");
     }
     balance = balance - total;
-    history.emplace_back(day, TransactionType::Withdrawal, amount, description);
+    history.push_back(Transaction(day, TransactionType::Withdrawal, amount, description));
     if (!fee.isZero()) {
-        history.emplace_back(day, TransactionType::Fee, fee, "Opłata");
+        history.push_back(Transaction(day, TransactionType::Fee, fee, "Opłata"));
     }
     return fee;
 }
@@ -78,45 +77,47 @@ std::ostream& operator<<(std::ostream& out, const BankAccount& account) {
 
 // --- Podklasy ---
 
-PersonalAccount::PersonalAccount(std::string number, Customer& owner)
-    : BankAccount(std::move(number), owner, std::make_unique<NoFee>()) {
+PersonalAccount::PersonalAccount(const std::string& number, Customer& owner)
+    : BankAccount(number, owner, std::make_unique<NoFee>()) {
 }
 
-SavingsAccount::SavingsAccount(std::string number, Customer& owner)
-    : BankAccount(std::move(number), owner, std::make_unique<NoFee>()) {
+SavingsAccount::SavingsAccount(const std::string& number, Customer& owner)
+    : BankAccount(number, owner, std::make_unique<NoFee>()) {
 }
 
 void SavingsAccount::endOfMonth(int day) {
-    // Kapitalizacja: dopisuje odsetki za miesiąc, czyli 1/12 z 5% salda.
+    // Odsetki za miesiąc: 1/12 z 5% salda.
     Money interest = getBalance() * YEARLY_INTEREST_PERCENT / (100 * MONTHS_IN_YEAR);
     if (!interest.isZero()) {
         deposit(day, interest, "Odsetki");
     }
 }
 
-BusinessAccount::BusinessAccount(std::string number, Customer& owner,
+BusinessAccount::BusinessAccount(const std::string& number, Customer& owner,
                                  std::unique_ptr<FeePolicy> feePolicy)
-    : BankAccount(std::move(number), owner, std::move(feePolicy)) {
+    : BankAccount(number, owner, std::move(feePolicy)) {
 }
 
 std::string BusinessAccount::toString() const {
     return BankAccount::toString() + " | opłata: " + getFeePolicy().describe();
 }
 
-InvestmentAccount::InvestmentAccount(std::string number, Customer& owner)
-    : BankAccount(std::move(number), owner, std::make_unique<NoFee>()) {
+InvestmentAccount::InvestmentAccount(const std::string& number, Customer& owner)
+    : BankAccount(number, owner, std::make_unique<NoFee>()) {
 }
 
 int InvestmentAccount::getQuantity(const Instrument& instrument) const {
-    auto found = portfolio.find(instrument.getSymbol());
-    return found == portfolio.end() ? 0 : found->second.quantity;
+    if (portfolio.count(instrument.getSymbol()) == 0) {
+        return 0;
+    }
+    return portfolio.at(instrument.getSymbol()).quantity;
 }
 
 void InvestmentAccount::buy(int day, const Instrument& instrument, int quantity) {
     Money cost = instrument.getPrice() * quantity;
-    // Gdy brakuje środków, withdraw zgłasza wyjątek i portfel się nie zmienia.
+    // Gdy brakuje pieniędzy, withdraw zgłasza wyjątek i portfel się nie zmienia.
     withdraw(day, cost, "Zakup " + instrument.getSymbol() + " x " + std::to_string(quantity));
-    Holding& holding = portfolio[instrument.getSymbol()];  // tworzy wpis {nullptr, 0}, jeśli go nie ma
+    Holding& holding = portfolio[instrument.getSymbol()];  // gdy symbolu nie ma, [] dodaje wpis z liczbą 0
     holding.instrument = &instrument;
     holding.quantity += quantity;
 }
@@ -137,18 +138,23 @@ void InvestmentAccount::sell(int day, const Instrument& instrument, int quantity
 
 Money InvestmentAccount::getPortfolioValue() const {
     Money value;
-    for (const auto& [symbol, holding] : portfolio) {  // wiązanie strukturalne (C++17)
+    for (const auto& [symbol, holding] : portfolio) {  // każdy wpis mapy to para: symbol i pozycja
         value = value + holding.instrument->getPrice() * holding.quantity;
     }
     return value;
 }
 
 std::string InvestmentAccount::toString() const {
-    std::ostringstream items;
+    std::string itemsText;
     for (const auto& [symbol, holding] : portfolio) {
-        items << (items.tellp() > 0 ? " " : "") << symbol << " x " << holding.quantity;
+        if (!itemsText.empty()) {
+            itemsText += " ";
+        }
+        itemsText += symbol + " x " + std::to_string(holding.quantity);
     }
-    std::string itemsText = portfolio.empty() ? "pusty" : items.str();
+    if (itemsText.empty()) {
+        itemsText = "pusty";
+    }
     Money value = getPortfolioValue();
     return BankAccount::toString() + " | portfel: " + itemsText + " | wartość portfela: "
            + value.toString() + " | razem: " + (getBalance() + value).toString();

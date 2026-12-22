@@ -3,15 +3,14 @@
 #include <stdexcept>
 #include <string>
 
-// Naruszenie reguły biznesowej, pokazywane użytkownikowi.
+// Błąd biznesowy, np. zła kwota. Jego komunikat widzi użytkownik.
 class BankError : public std::runtime_error {
 public:
-    // Dziedziczymy konstruktory klasy bazowej (BankError("komunikat")).
-    using std::runtime_error::runtime_error;
+    BankError(const std::string& message) : std::runtime_error(message) {}
 };
 
-// Na rachunku jest za mało środków.
+// Na rachunku jest za mało pieniędzy.
 class InsufficientFundsError : public BankError {
 public:
-    using BankError::BankError;
+    InsufficientFundsError(const std::string& message) : BankError(message) {}
 };

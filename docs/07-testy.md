@@ -1,68 +1,50 @@
 # 7. Testy
 
-Testy sprawdzają logikę biznesową bez interfejsu użytkownika. Te same scenariusze z tymi samymi oczekiwanymi kwotami sprawdzają wersje w Javie i C++. Dzięki temu wiadomo, że trzy implementacje zachowują się tak samo.
+Testy sprawdzają działanie klas bez menu w konsoli. Wersje w Pythonie, Javie i C++ sprawdzają te same sytuacje z tymi samymi kwotami. Dzięki temu wiadomo, że trzy programy działają tak samo.
 
 ## 7.1. Uruchomienie
 
 | Wersja | Polecenie | Wynik |
 |---|---|---|
-| Python | `python -m unittest discover -s tests -v` (z folderu `python`) | 38 testów, wszystkie zaliczone |
-| Java | `java\test.bat` (JUnit 5, przy pierwszym uruchomieniu pobiera `junit.jar`) | 36 testów, wszystkie zaliczone |
-| C++ | `cpp\test.bat` (Catch2, przy pierwszym uruchomieniu pobiera `catch.hpp`) | 35 przypadków testowych (92 asercje) i 9 sprawdzeń `static_assert`, wszystkie zaliczone |
+| Python | `python -m unittest discover -s tests -v` (z folderu `python`) | 36 testów, wszystkie zaliczone |
+| Java | `java\test.bat` (JUnit 5, pobierany przy pierwszym uruchomieniu) | 35 testów, wszystkie zaliczone |
+| C++ | `cpp\test.bat` (Catch2, pobierany przy pierwszym uruchomieniu) | 34 testy (87 sprawdzeń), wszystkie zaliczone |
 
-## 7.2. Scenariusze
+## 7.2. Co sprawdzają testy
 
-Każdy test zaczyna od tego samego stanu: dwa banki (Północny, Południowy), klienci Jan Kowalski i Anna Nowak w pierwszym banku, Piotr Zieliński w drugim, 1000 zł na rachunku Jana.
+Każdy test zaczyna od tych samych danych: dwa banki (Północny i Południowy), Jan Kowalski i Anna Nowak w pierwszym banku, Piotr Zieliński w drugim i 1000 zł na rachunku Jana.
 
-| Grupa | Scenariusze |
+| Grupa | Co sprawdzamy |
 |---|---|
-| `Money` | parsowanie („12.5”, „12,05”, „7”; odrzucenie „”, „-1”, „1.234”, „abc”, „1e3”); działania i porównania; brak wartości ujemnych; tylko całkowita liczba groszy; niezmienność; hash; walidacja `Transaction` |
-| Rachunki | nowy klient ma rachunek osobisty 0002-1; wypłata bez opłaty; brak środków nie zmienia salda ani historii; zerowa kwota odrzucona; saldo (Python) / historia (Java) tylko do odczytu; opłata stała 2 zł i wpisy w historii; opłata 1%; opłata musi zmieścić się w saldzie; filtr historii lambdą; historia od największej kwoty; odsetki 5 zł od 1200 zł w dniu 30 |
-| Przelewy | wewnętrzny tylko w jednym banku; zewnętrzny tylko do innego banku; ten sam rachunek odrzucony; wewnętrzny bez opłaty; natychmiastowy z opłatą 5 zł; zewnętrzny dociera następnego dnia; zamknięcie systemu dostarcza przelew w drodze; zamknięty system odrzuca operacje; cykliczny co 2 dni; rodzaj przelewu cyklicznego zależny od banków; pominięcie przy braku środków; anulowanie |
-| Przeciążanie | `get_customer` dla `int`, `str`, `bool`; zachowanie przyczyny wyjątku (`raise ... from`); `get_accounts` dla banku i klienta; nieznany typ → `TypeError` |
-| Sesja | wylogowanie także po wyjątku |
-| Inwestycje | kupno i sprzedaż, wycena po zmianie ceny; brak środków nie zmienia portfela; sprzedaż ponad stan; unikalny symbol instrumentu; cena większa od zera |
+| Kwoty i wpisy historii | zamiana tekstu na kwotę („12.5”, „12,05”, „7”; złe teksty, np. „-1”, „1.234”, „abc”, są odrzucane); dodawanie, odejmowanie i porównywanie kwot; kwota nigdy nie jest ujemna; wpis historii nie przyjmuje dnia 0 ani kwoty 0 |
+| Rachunki | nowy klient ma rachunek osobisty; wypłata bez opłaty; przy braku środków saldo się nie zmienia; kwota 0 jest odrzucana; opłata stała 2 zł i opłata 1% na rachunku firmowym; opłata musi zmieścić się w saldzie; filtr historii lambdą; historia od największej kwoty; odsetki 5 zł od 1200 zł w dniu 30 |
+| Przelewy | wewnętrzny działa tylko w jednym banku, a zewnętrzny tylko do innego; przelew na ten sam rachunek jest odrzucany; wewnętrzny jest bez opłaty; natychmiastowy kosztuje 5 zł; zewnętrzny dochodzi następnego dnia; zamknięcie systemu dostarcza przelew w drodze; zamknięty system odrzuca operacje; przelew cykliczny co 2 dni; rodzaj przelewu cyklicznego zależy od banków; przy braku środków przelew cykliczny jest pomijany; anulowanie przelewu cyklicznego |
+| Przeciążanie metod | wyszukanie klienta po liczbie i po tekście (także zły tekst „abc” i nieistniejący numer); lista rachunków banku i lista rachunków klienta |
+| Inwestycje | kupno i sprzedaż, wartość portfela po zmianie ceny; przy braku środków portfel się nie zmienia; nie można sprzedać więcej, niż się ma; symbol instrumentu jest unikalny; cena musi być większa od zera |
 
-## 7.3. Czego testy nie obejmują
+## 7.3. Różnice między językami
 
-- Ekranów konsoli: sprawdzane ręcznie (także przez podanie przygotowanych danych na standardowe wejście).
-- `__del__`: z natury nie ma gwarantowanego momentu wywołania.
+33 testy są takie same we wszystkich trzech wersjach. Pozostałe wynikają z różnic między językami:
 
-## 7.4. Różnice między zestawami testów
+| Test | Python | Java | C++ | Dlaczego |
+|---|---|---|---|---|
+| zły typ kwoty, np. `Money(0.5)` albo `Money("100")`, daje `TypeError` | jest | brak | brak | w Javie taki kod się nie skompiluje; w C++ tekst się nie skompiluje, a przy ułamku kompilator ostrzega |
+| przypisanie do `money.grosze` i do `account.balance` daje `AttributeError` | są 2 testy | brak | brak | w Javie i C++ pola są `private` i nie ma metod `set...`, więc taki kod się nie skompiluje |
+| `get_accounts(3.14)` daje `TypeError` | jest (w teście przeciążania) | brak | brak | w Javie i C++ wywołanie z liczbą się nie skompiluje |
+| `equals()` i `hashCode()` w `Money` | brak | jest | brak | wymaganie zadania dla Javy |
+| historii nie da się zmienić z zewnątrz (`getHistory().clear()` daje błąd) | brak | jest | brak | Java zwraca listę, której nie da się zmienić; w C++ `getHistory()` zwraca kopię |
+| konstruktory kopiujący i przenoszący `Transaction` | brak | brak | jest (w teście `Transaction`) | wymaganie zadania dla C++ |
+| anulowany przelew cykliczny, który jest w drodze, i tak dochodzi | brak | brak | jest | sprawdza, że `shared_ptr` utrzymuje przelew w kolejce (5.7) |
 
-Scenariusze biznesowe są takie same, a różnice wynikają z języka:
+Wniosek: im więcej sprawdza kompilator, tym mniej testów potrzeba na złe użycie klas. Dlatego Python ma ich najwięcej.
 
-| Test w Pythonie | W Javie | Dlaczego |
-|---|---|---|
-| `Money(0.5)`, `Money("100")`, `Money(True)` → `TypeError` | brak | typ `long` wyklucza je przy kompilacji |
-| zmiana pola `Money` → `AttributeError` | brak | pole `final`, brak setterów: kod zmieniający się nie skompiluje |
-| `get_customer(True)` → `TypeError` | brak | `getCustomer(boolean)` się nie skompiluje |
-| `get_accounts(3.14)` → `TypeError` | brak | wywołanie z niepasującym typem się nie skompiluje |
-| `account.balance = ...` → `AttributeError` | historia zwraca listę niemodyfikowalną (`UnsupportedOperationException`) | w Javie brak settera wykrywa kompilator, więc sprawdzana jest niemodyfikowalność listy |
+## 7.4. Narzędzia
 
-Wniosek: im więcej sprawdza kompilator, tym mniej testów potrzeba na „niepoprawne użycie” klas.
+- **Python:** biblioteka `unittest`. Metoda `setUp` przygotowuje dane przed każdym testem, a `tearDown` zamyka system po teście.
+- **Java:** JUnit 5. To samo robią metody z `@BeforeEach` i `@AfterEach`, a testy są pogrupowane w klasy `@Nested`.
+- **C++:** Catch2 (jeden plik `catch.hpp`). Dane startowe są polami struktury `BaseFixture`, które tworzą się przed każdym testem. Po teście struktura znika, a destruktor `~BankSystem()` zamyka system.
 
-## 7.5. C++
+## 7.5. Czego testy nie obejmują
 
-Testy są w [`cpp/test/test_bank.cpp`](../cpp/test/test_bank.cpp) i używają biblioteki **Catch2** (wersja 2, jeden plik nagłówkowy). Wspólny stan startowy daje struktura `BaseFixture` użyta w `TEST_CASE_METHOD`: konstruktor przygotowuje dane jak `setUp`, a destruktor `~BankSystem()` zamyka system jak `tearDown`.
-
-| Test w Pythonie | W C++ | Dlaczego |
-|---|---|---|
-| `Money(0.5)`, `Money("100")` → `TypeError` | brak | konstruktor przyjmuje `long long`; tekst się nie skompiluje |
-| `Money(True)` → `TypeError` | `static_assert(!std::is_convertible_v<long long, Money>)` | konstruktor `explicit`: liczba nie zamieni się niejawnie w kwotę |
-| zmiana pola `Money`, `account.balance = ...` → `AttributeError` | brak | pola `private`, brak setterów: taki kod się nie skompiluje |
-| `get_customer(True)` → `TypeError` | `static_assert(!CanGetCustomer<bool>::value)` | wersja `bool` jest usunięta (`= delete`); sprawdzenie przez SFINAE w czasie kompilacji |
-| `get_accounts(3.14)` → `TypeError` | brak | wywołanie z niepasującym typem się nie skompiluje |
-| hash `Money` | brak | `Money` nie jest kluczem w kontenerze haszującym |
-| `with system:` zamyka system | `close()` wywołane dwa razy dostarcza przelew tylko raz | blok `with` odpowiada zakresowi obiektu; po zniszczeniu systemu nie da się już sprawdzić salda |
-| – | `static_assert`: brak kopiowania `BankAccount`, `Customer`, `BankSystem`, `Repository`; `Repository` można przenieść; klasy abstrakcyjne | reguły własności i abstrakcyjności sprawdza kompilator |
-| – | kopiowanie i przenoszenie `Transaction` | wymaganie zadania (konstruktory kopiujący i przenoszący) |
-| – | anulowany przelew cykliczny w drodze i tak dochodzi | sprawdza, że `shared_ptr` utrzymuje przelew w kolejce |
-| – | nieudane dodanie instrumentu (zła cena) nie zajmuje symbolu | `addInstrument` przyjmuje dane, a nie gotowy obiekt, więc musi wycofać wpis w `std::set` |
-| – | `getCustomer("0002")` (literał tekstowy) | sprawdza, że wersja `const char*` chroni przed usuniętą wersją `bool` |
-
-Wynik:
-
-```
-All tests passed (92 assertions in 35 test cases)
-```
+- Menu w konsoli. Sprawdziliśmy je ręcznie, a do tego podaliśmy wszystkim trzem programom ten sam zestaw poleceń, łącznie z błędnymi danymi. Wszystkie trzy wypisały dokładnie ten sam tekst.
+- `__del__` w Pythonie, bo nie wiadomo, kiedy się wykona.

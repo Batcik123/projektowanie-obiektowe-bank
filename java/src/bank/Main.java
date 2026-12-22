@@ -1,5 +1,6 @@
 package bank;
 
+/** Start programu: tworzy przykładowe dane i uruchamia menu. */
 public class Main {
     static void addSampleData(BankSystem system) {
         Bank north = system.addBank("Bank Północny");
@@ -12,20 +13,18 @@ public class Main {
         // Pierwszy rachunek (osobisty) ma indeks 0. Kwoty w groszach: 100000 = 1000.00 zł
         int day = system.getDay();
         jan.getAccounts().get(0).deposit(day, new Money(100000));
-        jan.openAccount(SavingsAccount::new).deposit(day, new Money(500000));
+        jan.openSavingsAccount().deposit(day, new Money(500000));
         anna.getAccounts().get(0).deposit(day, new Money(200000));
-        anna.openAccount(InvestmentAccount::new).deposit(day, new Money(300000));
+        anna.openInvestmentAccount().deposit(day, new Money(300000));
         piotr.getAccounts().get(0).deposit(day, new Money(300000));
-        FeePolicy fee = new FixedFee(new Money(200));
-        piotr.openAccount((number, owner) -> new BusinessAccount(number, owner, fee))
-                .deposit(day, new Money(1000000));
+        piotr.openBusinessAccount(new FixedFee(new Money(200))).deposit(day, new Money(1000000));
 
         system.addInstrument(new Instrument("ABC", "Akcje ABC", new Money(5000)));
         system.addInstrument(new Instrument("XYZ", "Fundusz XYZ", new Money(12000)));
     }
 
     public static void main(String[] args) {
-        // try-with-resources gwarantuje wywołanie system.close() przy wyjściu, także po błędzie.
+        // try-with-resources na końcu samo wywoła system.close(), także po błędzie.
         try (BankSystem system = new BankSystem()) {
             addSampleData(system);
             new ConsoleApp(system).run();

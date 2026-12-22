@@ -1,6 +1,6 @@
 package bank;
 
-/** Brak opłaty (wzorzec Null Object: zamiast null). */
+/** Brak opłaty: zawsze 0 zł. Dzięki temu każdy rachunek ma jakąś strategię opłat. */
 public class NoFee implements FeePolicy {
     @Override
     public Money calculateFee(Money amount) {

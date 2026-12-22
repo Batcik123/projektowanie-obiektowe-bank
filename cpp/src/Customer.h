@@ -3,23 +3,20 @@
 #include <memory>
 #include <ostream>
 #include <string>
-#include <type_traits>
-#include <utility>
 #include <vector>
 
 #include "Accounts.h"
 
-class Bank;
+class Bank;  // wystarczy, że kompilator wie, że taka klasa istnieje
 
-// Klient: numer, dane, bank i rachunki. Klient jest właścicielem swoich rachunków.
+// Klient: numer, imię i nazwisko, bank i rachunki. Klient jest właścicielem swoich rachunków.
 class Customer {
 public:
-    using AccountList = std::vector<BankAccount*>;  // alias typu: lista rachunków bez własności
+    using AccountList = std::vector<BankAccount*>;  // using: krótsza nazwa typu "lista rachunków"
 
-    Customer(int id, std::string firstName, std::string lastName, Bank& bank);
+    Customer(int id, const std::string& firstName, const std::string& lastName, Bank& bank);
 
-    // Rachunki trzymają referencję do klienta, więc klient nie może zmienić adresu:
-    // kopiowanie i przenoszenie są zablokowane.
+    // Klienta nie wolno skopiować: jego rachunki pamiętają, do kogo należą.
     Customer(const Customer&) = delete;
     Customer& operator=(const Customer&) = delete;
 
@@ -29,18 +26,11 @@ public:
     Bank& getBank() const { return bank; }
     AccountList getAccounts() const;
 
-    // Szablon zmiennoargumentowy: tworzy rachunek typu AccountType.
-    // Dodatkowe argumenty trafiają do jego konstruktora, np. openAccount<BusinessAccount>(opłata).
-    template <typename AccountType, typename... Args>
-    AccountType& openAccount(Args&&... args) {
-        static_assert(std::is_base_of_v<BankAccount, AccountType>,
-                      "Można otworzyć tylko rachunek (podklasę BankAccount).");
-        auto account = std::make_unique<AccountType>(createAccountNumber(), *this,
-                                                     std::forward<Args>(args)...);
-        AccountType& result = *account;
-        accounts.push_back(std::move(account));  // własność przechodzi do wektora
-        return result;
-    }
+    // Każda z tych metod otwiera nowy rachunek i zwraca referencję do niego.
+    PersonalAccount& openPersonalAccount();
+    SavingsAccount& openSavingsAccount();
+    BusinessAccount& openBusinessAccount(std::unique_ptr<FeePolicy> feePolicy);
+    InvestmentAccount& openInvestmentAccount();
 
     friend std::ostream& operator<<(std::ostream& out, const Customer& customer);
 

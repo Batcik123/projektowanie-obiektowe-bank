@@ -11,10 +11,10 @@ INSTANT_TRANSFER_FEE = Money(500)  # 5.00 zł
 
 
 class Transfer(ABC):
-    """Wspólna część wszystkich przelewów.
+    """Klasa abstrakcyjna: wspólna część wszystkich przelewów.
 
-    Przebieg (charge_sender, potem deliver) jest wspólny; podklasy zmieniają
-    tylko nazwę, dodatkową opłatę, opóźnienie i dodatkowe warunki.
+    Najpierw charge_sender (pobranie od nadawcy), potem deliver (wpłata odbiorcy).
+    Podklasy zmieniają tylko nazwę, dodatkową opłatę, opóźnienie i warunki.
     """
 
     def __init__(self, source: BankAccount, target: BankAccount, amount: Money) -> None:
@@ -110,17 +110,16 @@ class InstantTransfer(Transfer):
 
 @dataclass(frozen=True)
 class PendingDelivery:
-    """Przelew, który został pobrany od nadawcy i czeka na dostarczenie."""
+    """Przelew pobrany już od nadawcy, który czeka na dostarczenie."""
 
     transfer: Transfer
     day: int  # dzień, w którym odbiorca dostanie pieniądze
 
 
 class CyclicTransfer:
-    """Przelew cykliczny: powtarza dowolny przelew co określoną liczbę dni.
+    """Przelew cykliczny: powtarza przelew co określoną liczbę dni.
 
-    Kompozycja zamiast dziedziczenia: zawiera obiekt Transfer, więc może
-    powtarzać każdy rodzaj przelewu.
+    Kompozycja: zawiera obiekt Transfer, więc może powtarzać każdy rodzaj przelewu.
     """
 
     def __init__(self, transfer: Transfer, interval_days: int, current_day: int) -> None:

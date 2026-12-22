@@ -22,20 +22,20 @@ Program konsolowy symulujący kilka banków, ich klientów i rachunki. Po urucho
 
 ## Struktura
 
-Wszystkie trzy wersje mają te same klasy. W Javie każda klasa jest w osobnym pliku w `java/src/bank`, a testy w `java/test/bank/BankTest.java`. W C++ każdy moduł Pythona to para plików `.h` + `.cpp` w `cpp/src` (np. `accounts.py` → `Accounts.h`, `Accounts.cpp`; `Repository.h` i `Errors.h` bez pliku `.cpp`), a testy są w `cpp/test/test_bank.cpp`. Pliki wersji w Pythonie:
+Wszystkie trzy wersje mają te same klasy. W Javie każda klasa jest w osobnym pliku w `java/src/bank`, a testy w `java/test/bank/BankTest.java`. W C++ każdy plik z wersji w Pythonie to para plików `.h` (opis klasy) + `.cpp` (kod metod) w `cpp/src` (np. `accounts.py` → `Accounts.h`, `Accounts.cpp`; `Repository.h` i `Errors.h` bez pliku `.cpp`), a testy są w `cpp/test/test_bank.cpp`. Pliki wersji w Pythonie:
 
 | Plik (folder `python`) | Zawartość |
 |---|---|
 | `money.py` | `Money`: kwota w groszach, przeciążone operatory |
 | `errors.py` | `BankError`, `InsufficientFundsError` |
-| `repository.py` | `Repository[T]`: generyczne repozytorium |
+| `repository.py` | `Repository[T]`: przechowuje obiekty dowolnego typu T |
 | `transaction.py` | `Transaction` (dataclass), `TransactionType` (enum) |
-| `fees.py` | `FeePolicy` (strategia) i `NoFee`, `FixedFee`, `PercentFee` |
-| `accounts.py` | `BankAccount` (ABC) i 4 rodzaje rachunków |
+| `fees.py` | `FeePolicy` (klasa abstrakcyjna: strategia opłat) i `NoFee`, `FixedFee`, `PercentFee` |
+| `accounts.py` | `BankAccount` (klasa abstrakcyjna) i 4 rodzaje rachunków |
 | `instrument.py` | `Instrument`: instrument finansowy z ceną |
 | `customer.py` | `Customer`: klient i jego rachunki |
 | `bank.py` | `Bank`: bank i jego klienci |
-| `transfers.py` | `Transfer` (ABC), 3 rodzaje przelewów, `CyclicTransfer`, `PendingDelivery` |
+| `transfers.py` | `Transfer` (klasa abstrakcyjna), 3 rodzaje przelewów, `CyclicTransfer` (przelew cykliczny), `PendingDelivery` (przelew w drodze) |
 | `bank_system.py` | `BankSystem`: banki, klienci, przelewy, czas |
 | `console_app.py` | `ConsoleApp`: menu tekstowe |
 | `main.py` | dane przykładowe i start programu |

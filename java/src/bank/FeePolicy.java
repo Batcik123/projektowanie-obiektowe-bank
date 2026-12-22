@@ -1,10 +1,9 @@
 package bank;
 
 /**
- * Strategia naliczania opłaty za wypłatę lub przelew z rachunku.
- * Interfejs z jedną metodą abstrakcyjną: można go też zaimplementować lambdą.
+ * Strategia opłat: liczy opłatę za wypłatę lub przelew.
+ * Interfejs: każda klasa opłaty (NoFee, FixedFee, PercentFee) musi mieć tę metodę.
  */
-@FunctionalInterface
 public interface FeePolicy {
     Money calculateFee(Money amount);
 }

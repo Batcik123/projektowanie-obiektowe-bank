@@ -8,9 +8,8 @@ import java.util.Set;
 /**
  * Łączy wszystkie banki: nadaje numery klientów, wykonuje przelewy i liczy czas.
  *
- * AutoCloseable: obiekt można użyć w "try-with-resources", które zawsze wywoła close()
- * (odpowiednik "with" w Pythonie). Java nie ma destruktorów, więc to jedyny pewny sposób
- * na sprzątanie w określonym momencie.
+ * AutoCloseable: obiekt można użyć w try-with-resources, które na końcu samo wywoła close()
+ * (jak "with" w Pythonie). Java nie ma destruktorów jak C++, więc sprzątanie robimy w close().
  */
 public class BankSystem implements AutoCloseable {
     private static final int MAX_CUSTOMERS = 9999;
@@ -25,7 +24,7 @@ public class BankSystem implements AutoCloseable {
     private int day = 1;
     private boolean closed = false;
 
-    // --- Cykl życia ---
+    // --- Zamykanie systemu ---
 
     /** Dostarcza przelewy, które są jeszcze w drodze. Drugie wywołanie nic nie robi. */
     @Override
@@ -97,8 +96,8 @@ public class BankSystem implements AutoCloseable {
         try {
             customerId = Integer.parseInt(text.strip());
         } catch (NumberFormatException error) {
-            // Zamieniamy błąd techniczny na błąd biznesowy, zachowując przyczynę.
-            throw new BankException("Numer klienta musi być liczbą.", error);
+            // Zamieniamy błąd Javy na nasz wyjątek z czytelnym komunikatem.
+            throw new BankException("Numer klienta musi być liczbą.");
         }
         return getCustomer(customerId);
     }
@@ -138,23 +137,35 @@ public class BankSystem implements AutoCloseable {
 
     /** Rachunki z tego samego banku, bez rachunku nadawcy. */
     public List<BankAccount> getInternalTargets(BankAccount source) {
-        return getAccounts(source.getOwner().getBank()).stream()
-                .filter(account -> account != source)
-                .toList();
+        List<BankAccount> targets = new ArrayList<>();
+        for (BankAccount account : getAccounts(source.getOwner().getBank())) {
+            if (account != source) {
+                targets.add(account);
+            }
+        }
+        return targets;
     }
 
     /** Rachunki z innych banków niż bank nadawcy. */
     public List<BankAccount> getExternalTargets(BankAccount source) {
-        return getAllAccounts().stream()
-                .filter(account -> account.getOwner().getBank() != source.getOwner().getBank())
-                .toList();
+        List<BankAccount> targets = new ArrayList<>();
+        for (BankAccount account : getAllAccounts()) {
+            if (account.getOwner().getBank() != source.getOwner().getBank()) {
+                targets.add(account);
+            }
+        }
+        return targets;
     }
 
     /** Rachunki ze wszystkich banków, bez rachunku nadawcy. */
     public List<BankAccount> getAllTargets(BankAccount source) {
-        return getAllAccounts().stream()
-                .filter(account -> account != source)
-                .toList();
+        List<BankAccount> targets = new ArrayList<>();
+        for (BankAccount account : getAllAccounts()) {
+            if (account != source) {
+                targets.add(account);
+            }
+        }
+        return targets;
     }
 
     // --- Przelewy ---
@@ -184,9 +195,12 @@ public class BankSystem implements AutoCloseable {
     public CyclicTransfer addCyclicTransfer(BankAccount source, BankAccount target, Money amount,
                                             int intervalDays) {
         ensureOpen();
-        Transfer transfer = source.getOwner().getBank() == target.getOwner().getBank()
-                ? new InternalTransfer(source, target, amount)
-                : new ExternalTransfer(source, target, amount);
+        Transfer transfer;
+        if (source.getOwner().getBank() == target.getOwner().getBank()) {
+            transfer = new InternalTransfer(source, target, amount);
+        } else {
+            transfer = new ExternalTransfer(source, target, amount);
+        }
         CyclicTransfer cyclic = new CyclicTransfer(transfer, intervalDays, day);
         cyclicTransfers.add(cyclic);
         return cyclic;
@@ -194,7 +208,7 @@ public class BankSystem implements AutoCloseable {
 
     /** Zwraca przelewy cykliczne wysyłane z rachunków tego klienta. */
     public List<CyclicTransfer> getCyclicTransfers(Customer customer) {
-        return cyclicTransfers.find(c -> c.getTransfer().getSource().getOwner() == customer);
+        return cyclicTransfers.find(cyclic -> cyclic.getTransfer().getSource().getOwner() == customer);
     }
 
     public void cancelCyclicTransfer(CyclicTransfer cyclic) {

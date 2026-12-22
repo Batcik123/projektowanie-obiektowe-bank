@@ -1,20 +1,15 @@
 package bank;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import java.util.function.Function;
 
 /** Menu tekstowe: ekran startowy, panel administratora i panel klienta. */
 public class ConsoleApp {
-    /** Pozycja menu: tekst i akcja. Runnable to funkcja bez argumentów i wyniku. */
+    /** Pozycja menu: tekst i akcja do wykonania. Runnable to lambda bez argumentów i bez wyniku. */
     private record MenuOption(String label, Runnable action) {
-    }
-
-    /** Konstruktor przelewu jako wartość: pozwala przekazać np. InstantTransfer::new. */
-    @FunctionalInterface
-    private interface TransferFactory {
-        Transfer create(BankAccount source, BankAccount target, Money amount);
     }
 
     private static final List<FeePolicy> BUSINESS_FEE_POLICIES =
@@ -53,10 +48,10 @@ public class ConsoleApp {
 
     public void run() {
         List<MenuOption> options = List.of(
-                new MenuOption("Zaloguj się (wybierz klienta)", this::logIn),
-                new MenuOption("Zostań nowym klientem", this::register),
-                new MenuOption("Przesuń czas", this::moveTime),
-                new MenuOption("Panel administratora", this::runAdminPanel));
+                new MenuOption("Zaloguj się (wybierz klienta)", () -> logIn()),
+                new MenuOption("Zostań nowym klientem", () -> register()),
+                new MenuOption("Przesuń czas", () -> moveTime()),
+                new MenuOption("Panel administratora", () -> runAdminPanel()));
         runMenu(() -> System.out.println("=== WITAMY | dzień " + system.getDay() + " ==="),
                 options, "Zamknij program");
     }
@@ -65,48 +60,38 @@ public class ConsoleApp {
         printList(system.getCustomers());
         // getCustomer jest przeciążone: tu kompilator wybiera wersję dla String.
         Customer chosen = system.getCustomer(readText("Numer klienta (np. 0001): "));
-        withSession(chosen, this::runCustomerPanel);
+        customer = chosen;
+        runCustomerPanel();
+        customer = null;
+        System.out.println("Wylogowano: " + chosen.getFullName());
     }
 
     private void register() {
         String firstName = readText("Imię: ");
         String lastName = readText("Nazwisko: ");
         System.out.println("Wybierz bank:");
-        Bank bank = choose(system.getBanks(), Bank::getName);
+        Bank bank = choose(system.getBanks(), b -> b.getName());
         Customer created = system.addCustomer(firstName, lastName, bank);
         System.out.println("Konto klienta utworzone. Masz już rachunek osobisty.");
-        withSession(created, this::runCustomerPanel);
-    }
-
-    /**
-     * Sesja klienta: logowanie, panel, wylogowanie.
-     * finally gwarantuje wylogowanie także wtedy, gdy panel przerwie wyjątek.
-     */
-    void withSession(Customer loggedIn, Runnable panel) {
-        customer = loggedIn;
-        try {
-            panel.run();
-        } finally {
-            customer = null;
-            System.out.println("Wylogowano: " + loggedIn.getFullName());
-        }
-    }
-
-    Customer getLoggedInCustomer() {
-        return customer;
+        customer = created;
+        runCustomerPanel();
+        customer = null;
+        System.out.println("Wylogowano: " + created.getFullName());
     }
 
     private void moveTime() {
         int days = readNumber("O ile dni", 365);
         for (int i = 0; i < days; i++) {
-            system.nextDay().forEach(System.out::println);
+            for (String message : system.nextDay()) {
+                System.out.println(message);
+            }
         }
     }
 
     // --- Panel administratora ---
 
     private void runAdminPanel() {
-        List<MenuOption> options = List.of(new MenuOption("Zmień cenę instrumentu", this::changePrice));
+        List<MenuOption> options = List.of(new MenuOption("Zmień cenę instrumentu", () -> changePrice()));
         runMenu(() -> {
             System.out.println("=== ADMINISTRATOR ===");
             printList(system.getInstruments());
@@ -115,7 +100,7 @@ public class ConsoleApp {
 
     private void changePrice() {
         System.out.println("Cenę którego instrumentu zmienić?");
-        Instrument instrument = choose(system.getInstruments(), Instrument::toString);
+        Instrument instrument = choose(system.getInstruments(), i -> i.toString());
         instrument.setPrice(Money.parse(readText("Nowa cena: ")));
         System.out.println("Zmieniono: " + instrument);
     }
@@ -124,13 +109,13 @@ public class ConsoleApp {
 
     private void runCustomerPanel() {
         List<MenuOption> options = List.of(
-                new MenuOption("Otwórz kolejny rachunek", this::openAccount),
-                new MenuOption("Wpłata", this::deposit),
-                new MenuOption("Wypłata", this::withdraw),
-                new MenuOption("Przelewy", this::runTransfersMenu),
-                new MenuOption("Historia rachunku", this::showHistory),
-                new MenuOption("Inwestycje", this::runInvestmentsMenu));
-        runMenu(this::printCustomerHeader, options, "Wyloguj się");
+                new MenuOption("Otwórz kolejny rachunek", () -> openAccount()),
+                new MenuOption("Wpłata", () -> deposit()),
+                new MenuOption("Wypłata", () -> withdraw()),
+                new MenuOption("Przelewy", () -> runTransfersMenu()),
+                new MenuOption("Historia rachunku", () -> showHistory()),
+                new MenuOption("Inwestycje", () -> runInvestmentsMenu()));
+        runMenu(() -> printCustomerHeader(), options, "Wyloguj się");
     }
 
     private void printCustomerHeader() {
@@ -143,21 +128,23 @@ public class ConsoleApp {
         System.out.println("1. Osobisty");
         System.out.println("2. Oszczędnościowy (5% rocznie)");
         System.out.println("3. Firmowy");
-        BankAccount account = switch (readText("Rodzaj rachunku: ")) {
-            case "1" -> customer.openAccount(PersonalAccount::new);
-            case "2" -> customer.openAccount(SavingsAccount::new);
-            case "3" -> {
-                FeePolicy fee = chooseFeePolicy();
-                yield customer.openAccount((number, owner) -> new BusinessAccount(number, owner, fee));
-            }
-            default -> throw new BankException("Nie ma takiego rodzaju rachunku.");
-        };
+        String choice = readText("Rodzaj rachunku: ");
+        BankAccount account;
+        if (choice.equals("1")) {
+            account = customer.openPersonalAccount();
+        } else if (choice.equals("2")) {
+            account = customer.openSavingsAccount();
+        } else if (choice.equals("3")) {
+            account = customer.openBusinessAccount(chooseFeePolicy());
+        } else {
+            throw new BankException("Nie ma takiego rodzaju rachunku.");
+        }
         System.out.println("Otwarto: " + account);
     }
 
     private FeePolicy chooseFeePolicy() {
         System.out.println("Opłata za każdą wypłatę i przelew:");
-        return choose(BUSINESS_FEE_POLICIES, FeePolicy::toString);
+        return choose(BUSINESS_FEE_POLICIES, fee -> fee.toString());
     }
 
     private void deposit() {
@@ -181,13 +168,19 @@ public class ConsoleApp {
         System.out.println("2. Tylko wpływy");
         System.out.println("3. Tylko wydatki");
         System.out.println("4. Od największej kwoty");
-        List<Transaction> transactions = switch (readText("Widok: ")) {
-            case "1" -> account.getHistory();
-            case "2" -> account.findTransactions(t -> t.isIncome());
-            case "3" -> account.findTransactions(t -> !t.isIncome());
-            case "4" -> account.getHistoryByAmount();
-            default -> throw new BankException("Nie ma takiego widoku.");
-        };
+        String view = readText("Widok: ");
+        List<Transaction> transactions;
+        if (view.equals("1")) {
+            transactions = account.getHistory();
+        } else if (view.equals("2")) {
+            transactions = account.findTransactions(t -> t.isIncome());
+        } else if (view.equals("3")) {
+            transactions = account.findTransactions(t -> !t.isIncome());
+        } else if (view.equals("4")) {
+            transactions = account.getHistoryByAmount();
+        } else {
+            throw new BankException("Nie ma takiego widoku.");
+        }
         printList(transactions);
     }
 
@@ -195,27 +188,42 @@ public class ConsoleApp {
 
     private void runTransfersMenu() {
         List<MenuOption> options = List.of(
-                new MenuOption("Wewnętrzny (w moim banku, od razu)",
-                        () -> makeTransfer(InternalTransfer::new, system::getInternalTargets)),
-                new MenuOption("Zewnętrzny (inne banki, następnego dnia)",
-                        () -> makeTransfer(ExternalTransfer::new, system::getExternalTargets)),
+                new MenuOption("Wewnętrzny (w moim banku, od razu)", () -> internalTransfer()),
+                new MenuOption("Zewnętrzny (inne banki, następnego dnia)", () -> externalTransfer()),
                 new MenuOption("Natychmiastowy (wszystkie banki, od razu, opłata " + InstantTransfer.FEE + ")",
-                        () -> makeTransfer(InstantTransfer::new, system::getAllTargets)),
-                new MenuOption("Ustaw przelew cykliczny", this::addCyclicTransfer),
-                new MenuOption("Moje przelewy cykliczne", this::showCyclicTransfers),
-                new MenuOption("Anuluj przelew cykliczny", this::cancelCyclicTransfer));
+                        () -> instantTransfer()),
+                new MenuOption("Ustaw przelew cykliczny", () -> addCyclicTransfer()),
+                new MenuOption("Moje przelewy cykliczne", () -> showCyclicTransfers()),
+                new MenuOption("Anuluj przelew cykliczny", () -> cancelCyclicTransfer()));
         runMenu(() -> System.out.println("=== PRZELEWY ==="), options, "Wróć");
     }
 
-    /** Wspólny przebieg każdego przelewu. Konstruktor przelewu jest przekazany jako argument. */
-    private void makeTransfer(TransferFactory factory, Function<BankAccount, List<BankAccount>> getTargets) {
+    private void internalTransfer() {
         BankAccount source = chooseMyAccount("Z którego rachunku?");
-        BankAccount target = chooseTarget(getTargets.apply(source));
+        BankAccount target = chooseTarget(system.getInternalTargets(source));
         Money amount = readMoney();
-        Transfer transfer = factory.create(source, target, amount);
+        send(new InternalTransfer(source, target, amount));
+    }
+
+    private void externalTransfer() {
+        BankAccount source = chooseMyAccount("Z którego rachunku?");
+        BankAccount target = chooseTarget(system.getExternalTargets(source));
+        Money amount = readMoney();
+        send(new ExternalTransfer(source, target, amount));
+    }
+
+    private void instantTransfer() {
+        BankAccount source = chooseMyAccount("Z którego rachunku?");
+        BankAccount target = chooseTarget(system.getAllTargets(source));
+        Money amount = readMoney();
+        send(new InstantTransfer(source, target, amount));
+    }
+
+    /** Wysyła przelew dowolnego rodzaju i wypisuje wynik. Działa dla każdej podklasy Transfer (polimorfizm). */
+    private void send(Transfer transfer) {
         Money fee = system.executeTransfer(transfer);
-        System.out.println("Wysłano " + amount + " do: " + target.getContactInfo());
-        System.out.println("Twój rachunek: " + source);
+        System.out.println("Wysłano " + transfer.getAmount() + " do: " + transfer.getTarget().getContactInfo());
+        System.out.println("Twój rachunek: " + transfer.getSource());
         printFee(fee);
         if (transfer.deliveryDelay() > 0) {
             System.out.println("Odbiorca dostanie pieniądze za " + transfer.deliveryDelay() + " dni.");
@@ -237,7 +245,7 @@ public class ConsoleApp {
 
     private void cancelCyclicTransfer() {
         System.out.println("Który przelew anulować?");
-        CyclicTransfer cyclic = choose(system.getCyclicTransfers(customer), CyclicTransfer::toString);
+        CyclicTransfer cyclic = choose(system.getCyclicTransfers(customer), c -> c.toString());
         system.cancelCyclicTransfer(cyclic);
         System.out.println("Anulowano: " + cyclic);
     }
@@ -246,10 +254,10 @@ public class ConsoleApp {
 
     private void runInvestmentsMenu() {
         List<MenuOption> options = List.of(
-                new MenuOption("Kup instrument", this::buyInstrument),
-                new MenuOption("Sprzedaj instrument", this::sellInstrument),
-                new MenuOption("Otwórz rachunek inwestycyjny", this::openInvestmentAccount));
-        runMenu(this::printInvestmentsHeader, options, "Wróć");
+                new MenuOption("Kup instrument", () -> buyInstrument()),
+                new MenuOption("Sprzedaj instrument", () -> sellInstrument()),
+                new MenuOption("Otwórz rachunek inwestycyjny", () -> openInvestmentAccount()));
+        runMenu(() -> printInvestmentsHeader(), options, "Wróć");
     }
 
     private void printInvestmentsHeader() {
@@ -262,13 +270,13 @@ public class ConsoleApp {
     }
 
     private void openInvestmentAccount() {
-        System.out.println("Otwarto: " + customer.openAccount(InvestmentAccount::new));
+        System.out.println("Otwarto: " + customer.openInvestmentAccount());
     }
 
     private void buyInstrument() {
         InvestmentAccount account = chooseInvestmentAccount();
         System.out.println("Co kupić?");
-        Instrument instrument = choose(system.getInstruments(), Instrument::toString);
+        Instrument instrument = choose(system.getInstruments(), i -> i.toString());
         int quantity = readNumber("Liczba sztuk", 10000);
         account.buy(system.getDay(), instrument, quantity);
         System.out.println("Kupiono " + instrument.getSymbol() + " x " + quantity + ".");
@@ -276,9 +284,12 @@ public class ConsoleApp {
 
     private void sellInstrument() {
         InvestmentAccount account = chooseInvestmentAccount();
-        List<Instrument> owned = system.getInstruments().stream()
-                .filter(i -> account.getQuantity(i) > 0)
-                .toList();
+        List<Instrument> owned = new ArrayList<>();
+        for (Instrument instrument : system.getInstruments()) {
+            if (account.getQuantity(instrument) > 0) {
+                owned.add(instrument);
+            }
+        }
         if (owned.isEmpty()) {
             throw new BankException("Portfel jest pusty.");
         }
@@ -290,11 +301,14 @@ public class ConsoleApp {
     }
 
     private List<InvestmentAccount> getInvestmentAccounts() {
-        // Wzorzec "instanceof z typem": sprawdza i od razu rzutuje.
-        return customer.getAccounts().stream()
-                .filter(a -> a instanceof InvestmentAccount)
-                .map(a -> (InvestmentAccount) a)
-                .toList();
+        List<InvestmentAccount> result = new ArrayList<>();
+        for (BankAccount account : customer.getAccounts()) {
+            // instanceof sprawdza, czy to rachunek inwestycyjny; potem rzutujemy go na ten typ.
+            if (account instanceof InvestmentAccount) {
+                result.add((InvestmentAccount) account);
+            }
+        }
+        return result;
     }
 
     private InvestmentAccount chooseInvestmentAccount() {
@@ -303,7 +317,7 @@ public class ConsoleApp {
             throw new BankException("Najpierw otwórz rachunek inwestycyjny.");
         }
         System.out.println("Który rachunek inwestycyjny?");
-        return choose(accounts, InvestmentAccount::toString);
+        return choose(accounts, a -> a.toString());
     }
 
     // --- Pobieranie danych ---
@@ -324,7 +338,7 @@ public class ConsoleApp {
         try {
             number = Integer.parseInt(text);
         } catch (NumberFormatException error) {
-            throw new BankException("Podaj liczbę od 1 do " + maximum + ".", error);
+            throw new BankException("Podaj liczbę od 1 do " + maximum + ".");
         }
         if (number < 1 || number > maximum) {
             throw new BankException("Podaj liczbę od 1 do " + maximum + ".");
@@ -340,13 +354,13 @@ public class ConsoleApp {
                 return items.get(number - 1);
             }
         } catch (NumberFormatException error) {
-            // niepoprawny numer obsługujemy tak samo jak numer spoza listy
+            // tekst, który nie jest liczbą, traktujemy tak samo jak numer spoza listy
         }
         throw new BankException("Nie ma takiego numeru na liście.");
     }
 
-    /** Wypisuje ponumerowaną listę i zwraca wybrany element. */
-    private <T> T choose(List<T> items, Function<? super T, String> describe) {
+    /** Wypisuje ponumerowaną listę i zwraca wybrany element. Metoda generyczna: działa dla listy dowolnego typu. */
+    private <T> T choose(List<T> items, Function<T, String> describe) {
         if (items.isEmpty()) {
             throw new BankException("Lista jest pusta.");
         }
@@ -358,21 +372,23 @@ public class ConsoleApp {
 
     private BankAccount chooseMyAccount(String question) {
         System.out.println(question);
-        return choose(customer.getAccounts(), BankAccount::toString);
+        return choose(customer.getAccounts(), a -> a.toString());
     }
 
     private BankAccount chooseTarget(List<BankAccount> targets) {
         System.out.println("Do kogo?");
-        return choose(targets, BankAccount::getContactInfo);
+        return choose(targets, a -> a.getContactInfo());
     }
 
     // --- Wypisywanie ---
 
-    private void printList(List<?> items) {
+    private <T> void printList(List<T> items) {
         if (items.isEmpty()) {
             System.out.println("Brak.");
         }
-        items.forEach(System.out::println);
+        for (T item : items) {
+            System.out.println(item);
+        }
     }
 
     private void printFee(Money fee) {

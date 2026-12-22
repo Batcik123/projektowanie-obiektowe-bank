@@ -15,7 +15,7 @@ class TransactionType(Enum):
 
 @dataclass(frozen=True)
 class Transaction:
-    """Jeden wpis w historii. frozen=True: wpisu nie można później zmienić."""
+    """Jeden wpis w historii. dataclass sam tworzy __init__; frozen=True: wpisu nie da się zmienić."""
 
     day: int
     kind: TransactionType
@@ -23,7 +23,7 @@ class Transaction:
     description: str
 
     def __post_init__(self) -> None:
-        """Wywoływane przez wygenerowany __init__ po przypisaniu pól: sprawdza poprawność."""
+        """Wywołuje się zaraz po __init__ i sprawdza, czy dane są poprawne."""
         if self.day < 1:
             raise BankError("Dzień musi być liczbą od 1.")
         if self.amount.is_zero():

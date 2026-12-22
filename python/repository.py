@@ -6,7 +6,7 @@ T = TypeVar("T")
 
 
 class Repository(Generic[T]):
-    """Przechowuje obiekty jednego, dowolnego typu T, np. Repository[Customer]."""
+    """Klasa generyczna: przechowuje obiekty jednego typu T, np. Repository[Customer] trzyma klientów."""
 
     def __init__(self) -> None:
         self._items: list[T] = []
@@ -29,5 +29,5 @@ class Repository(Generic[T]):
         return len(self._items)
 
     def __iter__(self) -> Iterator[T]:
-        # Iterujemy po kopii, więc można usuwać elementy w trakcie pętli.
+        # Pętla idzie po kopii listy, więc w jej trakcie można usuwać elementy.
         return iter(self.get_all())

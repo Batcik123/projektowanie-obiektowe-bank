@@ -5,24 +5,23 @@
 
 #include "Money.h"
 
-// Rodzaj wpisu w historii. "enum class": wartości nie mieszają się z liczbami ani innymi enumami.
+// Rodzaj wpisu w historii. enum class: wartości pisze się razem z nazwą typu, np. TransactionType::Fee.
 enum class TransactionType { Deposit, Withdrawal, Fee };
 
-std::string label(TransactionType type);
+std::string label(TransactionType type);  // nazwa po polsku, np. "wpływ"
 
-// Jeden wpis w historii. Nie ma setterów, a historia zwraca kopie, więc zapisanego wpisu nie można zmienić.
+// Jeden wpis w historii rachunku. Nie ma setterów, więc zapisanego wpisu nie da się zmienić.
 class Transaction {
 public:
-    Transaction(int day, TransactionType kind, Money amount, std::string description);
+    Transaction(int day, TransactionType kind, const Money& amount, const std::string& description);
 
-    // Konstruktor kopiujący i przenoszący, napisane jawnie, żeby pokazać różnicę.
-    // Kompilator wygenerowałby takie same ("reguła zera"); skoro piszemy je sami,
-    // deklarujemy też przypisania ("reguła pięciu"). std::sort potrzebuje przypisania przenoszącego.
-    Transaction(const Transaction& other);       // kopiuje opis
-    Transaction(Transaction&& other) noexcept;   // przejmuje bufor opisu, bez kopiowania znaków
+    // Konstruktor kopiujący: robi kopię wpisu (razem z tekstem opisu).
+    Transaction(const Transaction& other);
+    // Konstruktor przenoszący: zabiera tekst opisu ze starego obiektu, zamiast go kopiować.
+    Transaction(Transaction&& other);
+    // std::sort przestawia obiekty w wektorze, więc potrzebuje też przypisania (a = b).
     Transaction& operator=(const Transaction& other) = default;
-    Transaction& operator=(Transaction&& other) noexcept = default;
-    ~Transaction() = default;
+    Transaction& operator=(Transaction&& other) = default;
 
     int getDay() const { return day; }
     TransactionType getKind() const { return kind; }

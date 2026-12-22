@@ -10,36 +10,15 @@
 // Menu tekstowe: ekran startowy, panel administratora i panel klienta.
 class ConsoleApp {
 public:
-    explicit ConsoleApp(BankSystem& system) : system(system) {}
+    ConsoleApp(BankSystem& system) : system(system) {}
 
     void run();
 
-    // Sesja klienta: logowanie, panel, wylogowanie (publiczne dla testów).
-    void withSession(Customer& loggedIn, const std::function<void()>& panel);
-    Customer* getLoggedInCustomer() const { return customer; }
-
 private:
-    // Pozycja menu: tekst i akcja. std::function przechowuje dowolną funkcję lub lambdę.
+    // Pozycja menu: tekst i akcja. std::function może przechować dowolną funkcję lub lambdę.
     struct MenuOption {
         std::string label;
         std::function<void()> action;
-    };
-    using TransferFactory =
-        std::function<std::shared_ptr<Transfer>(BankAccount&, BankAccount&, const Money&)>;
-    using TargetsGetter = std::function<BankSystem::AccountList(const BankAccount&)>;
-
-    // RAII zamiast finally: konstruktor loguje klienta, destruktor wylogowuje,
-    // także gdy panel przerwie wyjątek.
-    class CustomerSession {
-    public:
-        CustomerSession(ConsoleApp& app, Customer& customer);
-        ~CustomerSession();
-        CustomerSession(const CustomerSession&) = delete;
-        CustomerSession& operator=(const CustomerSession&) = delete;
-
-    private:
-        ConsoleApp& app;
-        Customer& customer;
     };
 
     void runMenu(const std::function<void()>& printHeader, const std::vector<MenuOption>& options,
@@ -65,7 +44,10 @@ private:
 
     // Przelewy
     void runTransfersMenu();
-    void makeTransfer(const TransferFactory& create, const TargetsGetter& getTargets);
+    void internalTransfer();
+    void externalTransfer();
+    void instantTransfer();
+    void send(const std::shared_ptr<Transfer>& transfer);  // wykonuje przelew i wypisuje wynik
     void addCyclicTransfer();
     void showCyclicTransfers();
     void cancelCyclicTransfer();
@@ -83,11 +65,10 @@ private:
     std::string readText(const std::string& prompt);
     Money readMoney();
     int readNumber(const std::string& prompt, int maximum);
-    // Szablony metod: wypisują ponumerowaną listę i zwracają wybrany element.
+    // Szablon metody: wypisuje ponumerowaną listę i zwraca wybrany element.
+    // describe to lambda, która zamienia jeden element na tekst.
     template <typename T, typename Describe>
     T choose(const std::vector<T>& items, Describe describe);
-    template <typename T>
-    T choose(const std::vector<T>& items);
     BankAccount& chooseMyAccount(const std::string& question);
     BankAccount& chooseTarget(const BankSystem::AccountList& targets);
 

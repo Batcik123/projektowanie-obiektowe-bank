@@ -8,7 +8,7 @@
 // Jeden bank i jego klienci.
 class Bank {
 public:
-    explicit Bank(std::string name) : name(std::move(name)) {}
+    Bank(const std::string& name) : name(name) {}
 
     const std::string& getName() const { return name; }
     void addCustomer(Customer& customer) { customers.push_back(&customer); }
