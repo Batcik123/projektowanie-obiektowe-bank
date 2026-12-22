@@ -46,5 +46,5 @@ Wniosek: im więcej sprawdza kompilator, tym mniej testów potrzeba na złe uży
 
 ## 7.5. Czego testy nie obejmują
 
-- Menu w konsoli. Sprawdziliśmy je ręcznie, a do tego podaliśmy wszystkim trzem programom ten sam zestaw poleceń, łącznie z błędnymi danymi. Wszystkie trzy wypisały dokładnie ten sam tekst.
+- Menu w konsoli. Sprawdzono je ręcznie, a do tego podano wszystkim trzem programom ten sam zestaw poleceń, łącznie z błędnymi danymi. Wszystkie trzy wypisały dokładnie ten sam tekst.
 - `__del__` w Pythonie, bo nie wiadomo, kiedy się wykona.

@@ -1,7 +1,5 @@
 # 6. Porównanie języków
 
-Najważniejszą częścią zadania jest porównanie, jak każdy z trzech języków zapisuje te same mechanizmy obiektowe. Wiersze tabeli 6.1 idą w tej samej kolejności co tabela mechanizmów w treści zadania.
-
 ## 6.1. Mechanizmy obiektowe w trzech językach
 
 | Mechanizm | Python | Java | C++ |

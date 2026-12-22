@@ -2,9 +2,7 @@
 
 ## 1.1. Cel
 
-Celem projektu jest zaprojektowanie prostego systemu bankowego i napisanie go trzy razy: w Pythonie, Javie i C++. We wszystkich trzech wersjach program robi to samo i ma te same klasy. Dzięki temu można porównać, jak każdy język realizuje podstawowe mechanizmy programowania obiektowego: hermetyzację, abstrakcję, dziedziczenie, polimorfizm, kompozycję, przeciążanie operatorów, programowanie generyczne i zarządzanie pamięcią.
-
-Program działa w terminalu. Zgodnie z treścią zadania nie ma okienek, bazy danych ani połączenia z prawdziwym bankiem.
+Celem projektu jest zaprojektowanie prostego systemu bankowego i napisanie go trzy razy: w Pythonie, Javie i C++. We wszystkich trzech wersjach program robi to samo i ma te same klasy. Dzięki temu można porównać, jak każdy język realizuje podstawowe mechanizmy programowania obiektowego: hermetyzację, abstrakcję, dziedziczenie, polimorfizm, kompozycję, przeciążanie operatorów, programowanie generyczne i zarządzanie pamięcią. Program działa w terminalu.
 
 ## 1.2. Co program potrafi
 
@@ -56,10 +54,3 @@ Plik draw.io: [`diagramy/diagram_przypadkow_uzycia.drawio`](../diagramy/diagram_
 | Użytkownik (każdy, także ktoś, kto nie jest jeszcze klientem) | przesunąć czas, zarejestrować się jako nowy klient |
 | Klient (to też użytkownik) | zalogować się, otworzyć rachunek, wpłacić, wypłacić, obejrzeć historię i swoje rachunki, zrobić przelew, ustawić, obejrzeć i anulować przelew cykliczny, obejrzeć portfel, kupić i sprzedać instrument |
 | Administrator (to też użytkownik) | zmienić cenę instrumentu |
-
-Strzałki z napisami na diagramie:
-
-- **«include»** oznacza krok, który wykonuje się zawsze. Przy każdym przesunięciu czasu system dostarcza przelewy zewnętrzne i wykonuje przelewy cykliczne. Przy każdej wypłacie i każdym przelewie system liczy opłatę. Gdy rachunek nie ma opłat, opłata wynosi zero.
-- **«extend»** oznacza krok, który wykonuje się tylko czasem. Odsetki są dopisywane tylko na koniec miesiąca i tylko na rachunkach oszczędnościowych. Wybór opłaty pojawia się tylko przy otwieraniu rachunku firmowego.
-- Strzałka z pustym trójkątem oznacza „jest rodzajem”. Klient i administrator są rodzajami użytkownika, a przelew wewnętrzny, zewnętrzny i natychmiastowy są rodzajami przelewu.
-- Logowanie polega na wybraniu klienta z listy. To uproszczenie, bo program nie ma haseł.

@@ -1,6 +1,6 @@
 # 2. Architektura
 
-Projekt jest wspólny dla trzech wersji. Klasy i ich zadania są takie same, a różnice wynikają tylko z języka.
+Architektura jest wspólna dla wszystkich trzech wersji. Klasy i ich zadania są takie same, a różnice wynikają tylko z języka programowania.
 
 ## 2.1. Części programu
 
@@ -12,10 +12,6 @@ Projekt jest wspólny dla trzech wersji. Klasy i ich zadania są takie same, a r
 | Klasy pomocnicze | `Money`, `Repository<T>`, `BankError` | kwoty, przechowywanie list obiektów, błędy |
 
 Klasy logiki banku nic nie wypisują na ekran i nic nie czytają z klawiatury. Robi to tylko menu. Nawet `BankSystem.next_day()` nie wypisuje komunikatów, tylko je zwraca, a wypisuje je `ConsoleApp`.
-
-Dzięki temu:
-- testy sprawdzają logikę banku bez menu;
-- przy przepisywaniu programu do innego języka logikę można przenosić klasa po klasie, a zmienia się tylko menu.
 
 ## 2.2. Kto czym zarządza
 
@@ -87,9 +83,7 @@ Tabela odpowiada tabeli z treści zadania. Szczegóły dla każdego języka są 
 | Udawany czas (numer dnia) | wyniki są zawsze takie same, więc łatwo testować i pokazywać program |
 | Jawne zamykanie systemu (`close`) | przelewy w drodze są dostarczane w znanym momencie; w Pythonie i Javie nie wiadomo, kiedy obiekt zostanie usunięty z pamięci |
 
-## 2.7. Jak rozbudować system
-
-Zadanie wymaga, żeby system dało się rozszerzać o kolejne rodzaje rachunków i operacji.
+## 2.7. Jak można rozbudować system (przykład)
 
 **Nowy rodzaj rachunku**, np. rachunek dla dziecka:
 1. nowa klasa dziedzicząca po `BankAccount` z własną nazwą (`type_name`) i, jeśli trzeba, własnym `end_of_month`;

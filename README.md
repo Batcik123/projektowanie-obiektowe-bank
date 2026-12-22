@@ -1,6 +1,6 @@
 # System bankowy: Python, Java i C++
 
-Program konsolowy symulujący kilka banków, ich klientów i rachunki. Po uruchomieniu są już przykładowe banki, klienci, rachunki i instrumenty finansowe.
+Program symulujący kilka banków, ich klientów i rachunki. Po uruchomieniu są już przykładowe banki, klienci, rachunki i instrumenty finansowe.
 
 **Sprawozdanie:** [docs/README.md](docs/README.md).
 

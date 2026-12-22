@@ -2,9 +2,7 @@
 
 ## 8.1. Projekt nie zależy od języka
 
-Klasy zaprojektowano raz, w Pythonie, a potem przeniesiono do Javy i C++ bez zmian w ich podziale i zadaniach. We wszystkich trzech wersjach działają te same pomysły: kwota jako klasa `Money`, opłaty jako osobne obiekty (`FeePolicy`), rodzaje przelewów jako podklasy `Transfer`, przelew cykliczny, który zawiera zwykły przelew, i jedno repozytorium `Repository<T>` dla różnych typów. Dobry podział na klasy to cecha projektu, a nie języka.
-
-Język zmienia tylko to, jak się te pomysły zapisuje. Przykład: zasada „przebieg przelewu się nie zmienia” w Pythonie jest tylko umową, w Javie zapisuje ją słowo `final`, a w C++ brak słowa `virtual`.
+Klasy zaprojektowano raz, w Pythonie, a potem przeniesiono do Javy i C++ bez zmian w ich podziale i zadaniach. We wszystkich trzech wersjach działają te same pomysły: kwota jako klasa `Money`, opłaty jako osobne obiekty (`FeePolicy`), rodzaje przelewów jako podklasy `Transfer`, przelew cykliczny, który zawiera zwykły przelew, i jedno repozytorium `Repository<T>` dla różnych typów. Język zmienia tylko to, jak się te pomysły zapisuje.
 
 ## 8.2. Gdzie języki różnią się najbardziej
 
