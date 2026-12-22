@@ -388,12 +388,13 @@ def class_diagram() -> Diagram:
     d.vertex(
         "Kolory: żółty = klasa abstrakcyjna (ABC), niebieski = zwykła klasa, "
         "zielony = proste dane (Money, dataclass, enum), szary = klasy pomocnicze.\n"
-        "Wszystkie kwoty to obiekty Money (linie do Money pominięto, żeby diagram był czytelny). "
+        "Wszystkie kwoty to obiekty Money, a błędy (BankError, InsufficientFundsError) zgłasza prawie każda klasa "
+        "i łapie je menu. Linii do nich nie rysujemy, żeby diagram był czytelny.\n"
         "Nazwy według wersji w Pythonie; klasy i powiązania są takie same w Javie i C++.\n"
         "get_customer i get_accounts mają po dwa warianty: w Javie i C++ to metody przeciążone, "
         "a w Pythonie jedna metoda sprawdza typ argumentu.",
         "text;html=0;whiteSpace=wrap;align=left;fontSize=11;fontStyle=2;",
-        40, 1335, 1100, 60,
+        40, 1335, 1100, 75,
     )
     return d
 
